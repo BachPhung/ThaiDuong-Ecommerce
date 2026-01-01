@@ -2,9 +2,9 @@ import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "@/lib/sanitizeHtml";
 
-export const runtime = 'edge';
+export const runtime = "edge";
 
 export async function generateStaticParams() {
   const wixClient = await wixClientServer();
@@ -111,7 +111,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
                       <div
                         className="text-gray-600 text-sm leading-relaxed prose prose-sm max-w-none"
                         dangerouslySetInnerHTML={{
-                          __html: DOMPurify.sanitize(section.description || ""),
+                          __html: sanitizeHtml(section.description || ""),
                         }}
                       />
                     </div>

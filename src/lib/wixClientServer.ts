@@ -1,15 +1,28 @@
-import { OAuthStrategy, createClient } from "@wix/sdk";
+import { OAuthStrategy, RefreshToken, TokenRole, createClient } from "@wix/sdk";
 import { products } from "@wix/stores";
 import { categories } from "@wix/categories";
 import { cookies } from "next/headers";
 
 export const wixClientServer = async () => {
-  let refreshToken;
+  let refreshToken: RefreshToken = {
+    role: TokenRole.VISITOR,
+    value: "",
+  };
 
   try {
     const cookieStore = cookies();
-    refreshToken = JSON.parse(cookieStore.get("refreshToken")?.value || "{}");
-  } catch (e) {}
+    const refreshTokenCookie = cookieStore.get("refreshToken");
+    if (refreshTokenCookie?.value) {
+      try {
+        refreshToken = JSON.parse(refreshTokenCookie.value);
+      } catch (parseError) {
+        console.log(parseError);
+      }
+    }
+  } catch (e) {
+    // Edge Runtime compatible error handling
+    console.log(e);
+  }
 
   const wixClient = createClient({
     modules: {

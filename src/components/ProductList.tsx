@@ -1,7 +1,7 @@
 import { products } from "@wix/stores";
 import Image from "next/image";
 import Link from "next/link";
-import DOMPurify from "isomorphic-dompurify";
+import sanitizeHtml from "@/lib/sanitizeHtml";
 import Pagination from "./Pagination";
 import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
@@ -170,7 +170,7 @@ const ProductList = async ({
         <div
           className="text-sm text-gray-500"
           dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(
+            __html: sanitizeHtml(
               product.additionalInfoSections.find(
                 (section: any) => section.title === "shortDesc"
               )?.description || ""
