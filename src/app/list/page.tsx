@@ -5,6 +5,8 @@ import { wixClientServer } from "@/lib/wixClientServer";
 import Image from "next/image";
 import { Suspense } from "react";
 
+export const runtime = 'edge';
+
 const ListPage = async ({ searchParams }: { searchParams: any }) => {
   console.log("searchParams: ", searchParams);
   const wixClient = await wixClientServer();

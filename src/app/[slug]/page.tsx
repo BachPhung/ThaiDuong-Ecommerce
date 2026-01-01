@@ -4,6 +4,8 @@ import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
 import DOMPurify from "isomorphic-dompurify";
 
+export const runtime = 'edge';
+
 export async function generateStaticParams() {
   const wixClient = await wixClientServer();
 

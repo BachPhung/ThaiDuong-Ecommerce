@@ -4,6 +4,8 @@ import ProductList from "@/components/ProductList";
 import { Suspense } from "react";
 import Skeleton from "@/components/Skeleton";
 
+export const runtime = 'edge';
+
 const HomePage = () => {
   return (
     <div>
