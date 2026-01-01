@@ -13,6 +13,19 @@ const config: Config = {
         "gradient-conic":
           "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
+      colors: {
+        beige: "rgba(240, 238, 232, .73)",
+        green: "#1a3e33",
+        primary: {
+          DEFAULT: "#2d5a41",
+          light: "#3d7a56",
+          dark: "#1d4a31",
+        },
+        accent: {
+          gold: "#c4a962",
+          warm: "#d4c4a8",
+        },
+      },
     },
   },
   plugins: [],
