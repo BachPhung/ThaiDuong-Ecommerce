@@ -11,13 +11,8 @@ import { usePathname } from "next/navigation";
 
 const navLinks = [
   { name: "TRANG CHỦ", href: "/" },
-  { name: "VỀ CHÚNG TÔI", href: "/ve-chung-toi" },
   { name: "DỰ ÁN", href: "/du-an" },
   { name: "ĐỐI TÁC", href: "/doi-tac" },
-  { name: "BỘ SƯU TẬP", href: "/bo-suu-tap" },
-  { name: "CATALOGUE", href: "/catalogue" },
-  { name: "TIN TỨC", href: "/tin-tuc" },
-  { name: "TUYỂN DỤNG", href: "/tuyen-dung" },
   { name: "LIÊN HỆ", href: "/lien-he" },
 ];
 
@@ -44,13 +39,10 @@ const Navbar = () => {
       <div className="md:hidden fixed top-0 left-0 right-0 z-50">
         <div className="h-16 px-4 bg-white flex items-center justify-between border-b border-gray-100 shadow-sm">
           <Link href="/" className="flex items-center gap-2">
-            <Image 
-              src="/logo.png" 
-              alt="Logo" 
-              width={40} 
-              height={40}
-            />
-            <span className="text-base font-serif text-primary">THÁI DƯƠNG</span>
+            <Image src="/logo.png" alt="Logo" width={40} height={40} />
+            <span className="text-base font-serif text-primary">
+              THÁI DƯƠNG
+            </span>
           </Link>
           <div className="flex items-center gap-2 text-primary">
             <FaPhoneAlt className="text-sm" />
@@ -74,10 +66,10 @@ const Navbar = () => {
             <div className="flex items-center justify-between gap-8">
               {/* Logo */}
               <Link href="/" className="flex items-center gap-3 shrink-0">
-                <Image 
-                  src="/logo.png" 
-                  alt="Logo" 
-                  width={56} 
+                <Image
+                  src="/logo.png"
+                  alt="Logo"
+                  width={56}
                   height={56}
                   className="h-[56px] w-auto object-contain"
                 />
@@ -142,11 +134,14 @@ const Navbar = () => {
             <div className="flex items-center">
               {/* Mini Logo - Show when scrolled */}
               {isScrolled && (
-                <Link href="/" className="flex items-center gap-2 mr-4 shrink-0">
-                  <Image 
-                    src="/logo.png" 
-                    alt="Logo" 
-                    width={40} 
+                <Link
+                  href="/"
+                  className="flex items-center gap-2 mr-4 shrink-0"
+                >
+                  <Image
+                    src="/logo.png"
+                    alt="Logo"
+                    width={40}
                     height={40}
                     className="h-[40px] w-auto object-contain"
                   />

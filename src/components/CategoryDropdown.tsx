@@ -89,6 +89,13 @@ const CategoryDropdown = () => {
           }
         });
 
+        // Prioritize "Tất cả sản phẩm" to be first
+        rootCategories.sort((a, b) => {
+          if (a.name === "Tất cả sản phẩm") return -1;
+          if (b.name === "Tất cả sản phẩm") return 1;
+          return 0;
+        });
+
         setCategories(rootCategories);
       } catch (error) {
         console.error("Failed to fetch categories:", error);

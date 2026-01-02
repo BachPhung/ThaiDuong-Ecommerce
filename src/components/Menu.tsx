@@ -22,11 +22,7 @@ interface CategoryItem {
 
 const navLinks = [
   { name: "TRANG CHỦ", href: "/" },
-  { name: "VỀ CHÚNG TÔI", href: "/ve-chung-toi" },
   { name: "DỰ ÁN", href: "/du-an" },
-  { name: "BỘ SƯU TẬP", href: "/bo-suu-tap" },
-  { name: "TIN TỨC", href: "/tin-tuc" },
-  { name: "LIÊN HỆ", href: "/lien-he" },
 ];
 
 const Menu = () => {
@@ -77,6 +73,13 @@ const Menu = () => {
               subcategories: childrenMap.get(cat._id || ""),
             });
           }
+        });
+
+        // Prioritize "Tất cả sản phẩm" to be first
+        rootCategories.sort((a, b) => {
+          if (a.name === "Tất cả sản phẩm") return -1;
+          if (b.name === "Tất cả sản phẩm") return 1;
+          return 0;
         });
 
         setCategories(rootCategories);

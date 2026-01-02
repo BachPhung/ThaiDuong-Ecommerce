@@ -4,14 +4,6 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-      {
-        protocol: "https",
-        hostname: "taicera.vn",
-      },
-      {
-        protocol: "https",
         hostname: "static.wixstatic.com",
       },
     ],

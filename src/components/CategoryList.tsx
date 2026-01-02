@@ -69,14 +69,18 @@ const CategoryList = async () => {
     { treeReference: { appNamespace: "@wix/stores" } }
   );
 
-  const categories: CategoryItem[] = (res.categories || []).map(
-    (cat: categoriesModule.Category) => ({
+  const categories: CategoryItem[] = (res.categories || [])
+    .map((cat: categoriesModule.Category) => ({
       id: cat._id || "",
       name: cat.name || "",
       image: convertWixImageUrl(cat.image),
       slug: cat.slug || "",
-    })
-  );
+    }))
+    .sort((a, b) => {
+      if (a.name === "Tất cả sản phẩm") return -1;
+      if (b.name === "Tất cả sản phẩm") return 1;
+      return 0;
+    });
 
   const renderCategoryGrid = () => {
     if (categories.length === 0) {
