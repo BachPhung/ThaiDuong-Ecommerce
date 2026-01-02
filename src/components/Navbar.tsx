@@ -21,7 +21,7 @@ const navLinks = [
   { name: "LIÊN HỆ", href: "/lien-he" },
 ];
 
-const TOP_HEADER_HEIGHT = 50;
+const TOP_HEADER_HEIGHT = 60;
 const NAV_HEIGHT = 56;
 
 const Navbar = () => {
@@ -43,8 +43,14 @@ const Navbar = () => {
       {/* MOBILE - Fixed */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-50">
         <div className="h-16 px-4 bg-white flex items-center justify-between border-b border-gray-100 shadow-sm">
-          <Link href="/">
-            <Image src="/logo.png" alt="Logo" width={40} height={40} />
+          <Link href="/" className="flex items-center gap-2">
+            <Image 
+              src="/logo.png" 
+              alt="Logo" 
+              width={40} 
+              height={40}
+            />
+            <span className="text-base font-serif text-primary">THÁI DƯƠNG</span>
           </Link>
           <div className="flex items-center gap-2 text-primary">
             <FaPhoneAlt className="text-sm" />
@@ -64,11 +70,17 @@ const Navbar = () => {
             isScrolled ? "max-h-0 opacity-0" : "max-h-32 opacity-100"
           }`}
         >
-          <div className="px-4 md:px-8 lg:px-16 xl:px-24 2xl:px-32 py-4">
+          <div className="px-4 md:px-8 lg:px-16 xl:px-24 2xl:px-32 py-2">
             <div className="flex items-center justify-between gap-8">
               {/* Logo */}
               <Link href="/" className="flex items-center gap-3 shrink-0">
-                <Image src="/logo.png" alt="Logo" width={48} height={48} />
+                <Image 
+                  src="/logo.png" 
+                  alt="Logo" 
+                  width={56} 
+                  height={56}
+                  className="h-[56px] w-auto object-contain"
+                />
                 <div className="hidden lg:block">
                   <div className="text-2xl font-serif tracking-wider text-primary">
                     THÁI DƯƠNG
@@ -130,11 +142,14 @@ const Navbar = () => {
             <div className="flex items-center">
               {/* Mini Logo - Show when scrolled */}
               {isScrolled && (
-                <Link
-                  href="/"
-                  className="flex items-center gap-2 mr-4 shrink-0"
-                >
-                  <Image src="/logo.png" alt="Logo" width={32} height={32} />
+                <Link href="/" className="flex items-center gap-2 mr-4 shrink-0">
+                  <Image 
+                    src="/logo.png" 
+                    alt="Logo" 
+                    width={40} 
+                    height={40}
+                    className="h-[40px] w-auto object-contain"
+                  />
                   <span className="text-lg font-serif text-primary hidden xl:block">
                     THÁI DƯƠNG
                   </span>
