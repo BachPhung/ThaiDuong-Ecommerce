@@ -33,6 +33,8 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
     .limit(100)
     .find();
 
+  console.log("allProducts: ", allProducts);
+
   const product = allProducts.items.find((p) => p.slug === slug);
 
   if (!product) {

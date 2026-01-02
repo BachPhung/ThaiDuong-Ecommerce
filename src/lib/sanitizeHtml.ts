@@ -10,4 +10,3 @@ function sanitizeHtml(html: string): string {
 }
 
 export default sanitizeHtml;
-

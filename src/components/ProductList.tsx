@@ -7,6 +7,7 @@ import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
 
 const PRODUCT_PER_PAGE = 8;
+const MAX_LIMIT = 100;
 
 const ProductList = async ({
   categoryId,
@@ -28,9 +29,9 @@ const ProductList = async ({
   let productItems: products.Product[] = [];
   let hasNext = false;
   let hasPrev = currentPage > 0;
+  let totalPages = 1;
 
   if (categoryId) {
-    // Use categories API to get items in category
     const categoryItems = await wixClient.categories.listItemsInCategory(
       categoryId,
       { appNamespace: "@wix/stores" },
@@ -42,23 +43,25 @@ const ProductList = async ({
       [];
 
     if (itemIds.length > 0) {
-      // Query all products matching the IDs (hasSome doesn't work with _id)
-      // We'll fetch all matching products and apply pagination/sorting client-side
       let productQuery = wixClient.products.queryProducts();
 
       if (searchParams?.name) {
         productQuery = productQuery.startsWith("name", searchParams.name);
       }
 
-      // Fetch all matching products
-      const allProductsRes = await productQuery.find();
+      // Fetch all products with pagination (Wix API max 100 per request)
+      const allProducts: products.Product[] = [];
+      let result = await productQuery.limit(MAX_LIMIT).find();
+      allProducts.push(...result.items);
+      while (result.hasNext()) {
+        result = await result.next();
+        allProducts.push(...result.items);
+      }
 
-      // Filter products by IDs (client-side filtering)
-      let filteredProducts = allProductsRes.items.filter((product) =>
+      let filteredProducts = allProducts.filter((product) =>
         itemIds.includes(product._id || "")
       );
 
-      // Apply sorting
       if (searchParams?.sort) {
         const [sortType, sortBy] = searchParams.sort.split(" ");
         filteredProducts.sort((a, b) => {
@@ -72,7 +75,7 @@ const ProductList = async ({
         });
       }
 
-      // Apply pagination
+      totalPages = Math.ceil(filteredProducts.length / pageSize);
       const startIndex = currentPage * pageSize;
       const endIndex = startIndex + pageSize;
       productItems = filteredProducts.slice(startIndex, endIndex);
@@ -80,7 +83,6 @@ const ProductList = async ({
       hasPrev = currentPage > 0;
     }
   } else {
-    // No category filter - query all products
     let productQuery = wixClient.products.queryProducts();
 
     if (searchParams?.name) {
@@ -91,22 +93,31 @@ const ProductList = async ({
       productQuery = productQuery.hasSome("productType", [searchParams.type]);
     }
 
-    productQuery = productQuery.limit(pageSize).skip(currentPage * pageSize);
-
     if (searchParams?.sort) {
       const [sortType, sortBy] = searchParams.sort.split(" ");
       if (sortType === "asc") {
-        productQuery.ascending(sortBy);
+        productQuery = productQuery.ascending(sortBy);
       }
       if (sortType === "desc") {
-        productQuery.descending(sortBy);
+        productQuery = productQuery.descending(sortBy);
       }
     }
 
-    const res = await productQuery.find();
-    productItems = res.items;
-    hasNext = res.hasNext();
-    hasPrev = res.hasPrev();
+    // Fetch all products with pagination (Wix API max 100 per request)
+    const allProducts: products.Product[] = [];
+    let result = await productQuery.limit(MAX_LIMIT).find();
+    allProducts.push(...result.items);
+    while (result.hasNext()) {
+      result = await result.next();
+      allProducts.push(...result.items);
+    }
+
+    totalPages = Math.ceil(allProducts.length / pageSize);
+    const startIndex = currentPage * pageSize;
+    const endIndex = startIndex + pageSize;
+    productItems = allProducts.slice(startIndex, endIndex);
+    hasNext = endIndex < allProducts.length;
+    hasPrev = currentPage > 0;
   }
 
   const productCards = productItems.map((product: products.Product) => (
@@ -140,7 +151,7 @@ const ProductList = async ({
         className={
           horizontalScroll
             ? "mt-4 text-center px-2"
-            : "flex justify-between mt-2"
+            : "flex flex-col gap-1 mt-2"
         }
       >
         <h3
@@ -153,7 +164,26 @@ const ProductList = async ({
           {product.name}
         </h3>
         {!horizontalScroll && (
-          <span className="font-semibold">${product.price?.price}</span>
+          <div className="flex items-center gap-2">
+            {product.price?.price ? (
+              <>
+                <span className="font-semibold text-primary">
+                  {(
+                    product.price.discountedPrice ?? product.price.price
+                  ).toLocaleString("vi-VN")}
+                  đ
+                </span>
+                {product.price.discountedPrice !== undefined &&
+                  product.price.discountedPrice < product.price.price && (
+                    <span className="text-sm text-gray-400 line-through">
+                      {product.price.price.toLocaleString("vi-VN")}đ
+                    </span>
+                  )}
+              </>
+            ) : (
+              <span className="font-semibold text-primary">Liên hệ</span>
+            )}
+          </div>
         )}
       </div>
       {horizontalScroll && product.sku && (
@@ -219,13 +249,9 @@ const ProductList = async ({
       </div>
       <div className="mt-12 flex gap-x-8 gap-y-16 justify-between flex-wrap">
         {productCards}
-        {searchParams?.category || searchParams?.name ? (
-          <Pagination
-            currentPage={currentPage}
-            hasPrev={hasPrev}
-            hasNext={hasNext}
-          />
-        ) : null}
+        {totalPages > 1 && (
+          <Pagination currentPage={currentPage} totalPages={totalPages} />
+        )}
       </div>
     </div>
   );
