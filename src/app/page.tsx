@@ -11,9 +11,9 @@ const HomePage = () => {
     <div>
       <HeroCarousel />
       <CategoryList />
-      {/* <Suspense fallback={<Skeleton />}> */}
-      <ProductList title="SẢN PHẨM NỔI BẬT" horizontalScroll />
-      {/* </Suspense> */}
+      <Suspense fallback={<Skeleton />}>
+        <ProductList title="SẢN PHẨM NỔI BẬT" horizontalScroll />
+      </Suspense>
     </div>
   );
 };
