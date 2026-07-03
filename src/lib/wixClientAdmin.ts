@@ -1,6 +1,6 @@
 import "server-only";
 import { ApiKeyStrategy, createClient } from "@wix/sdk";
-import { products } from "@wix/stores";
+import { productsV3 } from "@wix/stores";
 import { categories } from "@wix/categories";
 
 /**
@@ -19,7 +19,7 @@ export const wixClientAdmin = () => {
   }
 
   return createClient({
-    modules: { products, categories },
+    modules: { productsV3, categories },
     auth: ApiKeyStrategy({ apiKey, siteId }),
   });
 };
