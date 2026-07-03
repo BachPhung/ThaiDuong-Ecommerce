@@ -15,6 +15,13 @@ interface SliderRef {
 interface Slide {
   id: number;
   image: string;
+  /**
+   * Portrait/square image shown on mobile (< md). Prepare a version where the
+   * important content fits a narrow frame, then set this path. Falls back to
+   * `image` when omitted, so the hero never breaks.
+   * Suggested: place files in /public and set e.g. "/phong-khach-mobile.webp".
+   */
+  mobileImage?: string;
   alt: string;
   title?: string;
   subtitle?: string;
@@ -27,6 +34,7 @@ const slides: Slide[] = [
   {
     id: 1,
     image: "/phong-khach.webp",
+    mobileImage: "/phong-khach-m.jpg",
     alt: "Nội thất phòng khách cao cấp Thái Dương",
     title: "Phòng khách",
     description: "Nội thất phòng khách cao cấp",
@@ -36,6 +44,7 @@ const slides: Slide[] = [
   {
     id: 2,
     image: "/thiet-bi-phong-tam.jpg",
+    mobileImage: "/thiet-bi-phong-tam-mb.jpg",
     alt: "Thiết bị phòng tắm Thái Dương",
     buttonText: "Khám phá",
     buttonLink: "/list?category=thiết-bị-phòng-tắm",
@@ -43,6 +52,7 @@ const slides: Slide[] = [
   {
     id: 3,
     image: "/gach-op-lat.jpg",
+    mobileImage: "/gach-op-lat-mb.jpg",
     alt: "Gạch ốp lát đa dạng mẫu mã",
     subtitle: "Đa dạng mẫu mã",
     description: "Gạch vân đá marble, gạch vân gỗ, gạch giả cổ...",
@@ -72,7 +82,7 @@ const HeroCarousel = () => {
   };
 
   return (
-    <div className="relative w-full h-[400px] md:h-[500px] lg:h-[750px] overflow-hidden">
+    <div className="relative w-full h-[500px] lg:h-[750px] overflow-hidden">
       <Slider
         ref={(slider) => {
           sliderRef.current = slider;
@@ -81,19 +91,27 @@ const HeroCarousel = () => {
       >
         {slides.map((slide) => (
           <div key={slide.id}>
-            <div className="h-[400px] md:h-[500px] lg:h-[750px] relative">
-              {/* Background Image */}
+            <div className="h-[500px] lg:h-[750px] relative">
+              {/* Background Image - art-directed per breakpoint */}
+              <Image
+                src={slide.mobileImage ?? slide.image}
+                alt={slide.alt}
+                fill
+                className="object-cover md:hidden"
+                priority={slide.id === 1}
+                sizes="100vw"
+              />
               <Image
                 src={slide.image}
                 alt={slide.alt}
                 fill
-                className="object-cover"
+                className="hidden object-cover md:block"
                 priority={slide.id === 1}
                 sizes="100vw"
               />
 
               {/* Overlay scrim for text legibility (darker on the left where the text sits) */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/20 via-black/10 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent md:from-black/20 md:via-black/10" />
 
               {/* Decorative Elements */}
               <div className="absolute inset-0 opacity-30 pointer-events-none">

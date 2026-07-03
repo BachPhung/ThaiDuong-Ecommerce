@@ -59,7 +59,7 @@ const Pagination = ({
   const hasNext = currentPage < totalPages - 1;
 
   return (
-    <div className="mt-12 flex justify-center items-center gap-2 w-full">
+    <div className="mt-12 flex flex-wrap justify-center items-center gap-2 w-full">
       <button
         className="px-3 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
         disabled={!hasPrev}
