@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useFormState, useFormStatus } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { loginAction } from "./actions";
@@ -20,35 +21,49 @@ export default function AdminLoginPage() {
   const from = useSearchParams().get("from") ?? "";
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <form
-        action={formAction}
-        className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-8 shadow-sm"
-      >
-        <h1 className="font-serif text-2xl text-primary">Quản trị</h1>
-        <p className="mb-6 mt-1 text-sm text-gray-500">Thái Dương — Đăng nhập</p>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-stone-100 to-white px-4">
+      <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+        <div className="h-1.5 w-full bg-accent-gold" />
+        <div className="p-8">
+          <div className="mb-6 flex flex-col items-center text-center">
+            <Image
+              src="/logo.png"
+              alt="Thái Dương"
+              width={56}
+              height={56}
+              className="h-14 w-auto object-contain"
+            />
+            <h1 className="mt-3 font-serif text-2xl tracking-wide text-primary">
+              THÁI DƯƠNG
+            </h1>
+            <p className="text-xs uppercase tracking-widest text-gray-400">
+              Trang quản trị
+            </p>
+          </div>
 
-        <input type="hidden" name="from" value={from} />
-        <Field label="Mật khẩu" htmlFor="password" required>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoFocus
-            autoComplete="current-password"
-          />
-        </Field>
+          <form action={formAction} className="flex flex-col gap-4">
+            <input type="hidden" name="from" value={from} />
+            <Field label="Mật khẩu" htmlFor="password" required>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoFocus
+                autoComplete="current-password"
+                placeholder="Nhập mật khẩu quản trị"
+              />
+            </Field>
 
-        {state?.error && (
-          <p className="mt-2 text-sm text-red-600" role="alert">
-            {state.error}
-          </p>
-        )}
+            {state?.error && (
+              <p className="text-sm text-red-600" role="alert">
+                {state.error}
+              </p>
+            )}
 
-        <div className="mt-6">
-          <SubmitButton />
+            <SubmitButton />
+          </form>
         </div>
-      </form>
+      </div>
     </div>
   );
 }
