@@ -3,6 +3,7 @@ import Pagination from "./Pagination";
 import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
 import { slugify } from "@/lib/filterUtils";
+import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import ProductCard from "./ui/ProductCard";
 import SectionHeading from "./ui/SectionHeading";
 
@@ -184,6 +185,9 @@ const ProductList = async ({
     hasNext = endIndex < allProducts.length;
     hasPrev = currentPage > 0;
   }
+
+  // Overlay active flash-sale prices onto the products before rendering.
+  productItems = await applyFlashSaleOverlay(productItems);
 
   const productCards = productItems.map((product: products.Product) => (
     <ProductCard

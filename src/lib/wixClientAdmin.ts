@@ -2,6 +2,7 @@ import "server-only";
 import { ApiKeyStrategy, createClient } from "@wix/sdk";
 import { productsV3 } from "@wix/stores";
 import { categories } from "@wix/categories";
+import { items, collections } from "@wix/data";
 
 /**
  * Server-only Wix client with elevated (admin) permissions via an API key.
@@ -19,7 +20,7 @@ export const wixClientAdmin = () => {
   }
 
   return createClient({
-    modules: { productsV3, categories },
+    modules: { productsV3, categories, items, collections },
     auth: ApiKeyStrategy({ apiKey, siteId }),
   });
 };

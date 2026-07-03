@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@wix/categories": "^1.0.165",
+    "@wix/data": "^1.0.486",
     "@wix/ecom": "^1.0.1553",
     "@wix/sdk": "^1.17.9",
     "@wix/stores": "^1.0.586",

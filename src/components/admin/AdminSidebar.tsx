@@ -2,10 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IoCubeOutline, IoLogOutOutline, IoStorefrontOutline } from "react-icons/io5";
+import {
+  IoCubeOutline,
+  IoFlashOutline,
+  IoLogOutOutline,
+  IoStorefrontOutline,
+} from "react-icons/io5";
 import { logoutAction } from "@/app/admin/actions";
 
-const LINKS = [{ href: "/admin/products", label: "Sản phẩm", icon: IoCubeOutline }];
+const LINKS = [
+  { href: "/admin/products", label: "Sản phẩm", icon: IoCubeOutline },
+  { href: "/admin/flash-sales", label: "Khuyến mãi", icon: IoFlashOutline },
+];
 
 const AdminSidebar = () => {
   const pathname = usePathname();

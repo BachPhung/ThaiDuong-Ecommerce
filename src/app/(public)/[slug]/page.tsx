@@ -2,6 +2,7 @@ import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
 import Price from "@/components/ui/Price";
 import { wixClientServer } from "@/lib/wixClientServer";
+import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 
@@ -40,6 +41,9 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
     return notFound();
   }
 
+  // Overlay any active flash-sale price onto the product before display.
+  const [pricedProduct] = await applyFlashSaleOverlay([product]);
+
   return (
     <div className="min-h-screen bg-stone-100">
       <div className="px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-24 py-8 lg:py-12">
@@ -73,8 +77,8 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
             {/* Price */}
             <div className="bg-stone-50 rounded-xl p-5 border border-stone-100">
               <Price
-                price={product.price?.price}
-                discountedPrice={product.price?.discountedPrice}
+                price={pricedProduct.price?.price}
+                discountedPrice={pricedProduct.price?.discountedPrice}
                 size="lg"
                 showDiscountBadge
               />
