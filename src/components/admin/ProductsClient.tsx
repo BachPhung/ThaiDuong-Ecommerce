@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import Image from "next/image";
 import { IoAddOutline, IoLayersOutline, IoSearchOutline } from "react-icons/io5";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
@@ -119,14 +118,13 @@ const ProductsClient = ({
               {filtered.map((p) => (
                 <tr key={p.id} className="hover:bg-stone-50/60">
                   <td className="px-4 py-3">
-                    <div className="relative h-12 w-12 overflow-hidden rounded-md border border-stone-200 bg-stone-50">
+                    <div className="h-12 w-12 overflow-hidden rounded-md border border-stone-200 bg-stone-50">
                       {p.imageUrl && (
-                        <Image
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
                           src={p.imageUrl}
                           alt=""
-                          fill
-                          sizes="48px"
-                          className="object-cover"
+                          className="h-full w-full object-cover"
                         />
                       )}
                     </div>

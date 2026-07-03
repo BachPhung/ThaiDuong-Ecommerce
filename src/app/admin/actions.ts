@@ -40,22 +40,24 @@ function mapProduct(
   p: productsV3.V3Product,
   categoryIds: string[]
 ): AdminProduct {
-  const variant = p.variantsInfo?.variants?.[0];
-  const actual = variant?.price?.actualPrice?.amount;
-  const compare = variant?.price?.compareAtPrice?.amount;
-  // V3: actualPrice = selling price, compareAtPrice = original ("was") price.
+  // V3 read: product-level price ranges (variantsInfo isn't returned by default).
+  // actualPriceRange = selling price, compareAtPriceRange = original ("was") price.
+  const actual = p.actualPriceRange?.minValue?.amount;
+  const compare = p.compareAtPriceRange?.minValue?.amount;
+  // V3 read: media item's resolved image is in `.image` (`.url` is write-only input).
+  const mainMedia = p.media?.main ?? p.media?.itemsInfo?.items?.[0];
+  const rawImg = mainMedia?.image ?? mainMedia?.url;
   return {
     id: p._id ?? "",
     name: p.name ?? "",
     slug: p.slug ?? "",
     price: compare != null ? Number(compare) : actual != null ? Number(actual) : null,
     discountedPrice: compare != null && actual != null ? Number(actual) : null,
-    sku: variant?.sku ?? "",
+    sku: p.variantsInfo?.variants?.[0]?.sku ?? "",
     brand: p.brand?.name ?? "",
     description: p.plainDescription ?? "",
     visible: p.visible ?? true,
-    imageUrl:
-      p.media?.main?.url ?? p.media?.itemsInfo?.items?.[0]?.url ?? null,
+    imageUrl: rawImg ? toStaticUrl(rawImg) : null,
     categoryIds,
   };
 }
@@ -187,52 +189,26 @@ export async function listProductsAction(): Promise<
     const client = wixClientAdmin();
 
     const res = await client.productsV3
-      .queryProducts({ fields: ["MEDIA_ITEMS_INFO"] })
+      .queryProducts({
+        fields: [
+          "MEDIA_ITEMS_INFO",
+          "DIRECT_CATEGORIES_INFO",
+          "PLAIN_DESCRIPTION",
+        ],
+      })
       .limit(100)
       .find();
     const items = res.items ?? [];
 
-    // Batch-resolve category membership for all products.
-    const categoryMap = new Map<string, string[]>();
-    if (items.length) {
-      try {
-        const refs = items.map((p) => itemRef(p._id ?? ""));
-        const catRes = await client.categories.listCategoriesForItems(refs, {
-          treeReference: TREE_REFERENCE,
-        });
-        for (const entry of catRes.categoriesForItems ?? []) {
-          if (entry.item?.catalogItemId) {
-            categoryMap.set(
-              entry.item.catalogItemId,
-              entry.directCategoryIds ?? []
-            );
-          }
-        }
-      } catch {
-        // Category lookup is best-effort; products still list without labels.
-      }
-    }
-
     const data = items.map((p) =>
-      mapProduct(p, categoryMap.get(p._id ?? "") ?? [])
+      mapProduct(
+        p,
+        (p.directCategoriesInfo?.categories ?? [])
+          .map((c) => c._id ?? "")
+          .filter(Boolean)
+      )
     );
     return { success: true, data };
-  } catch (e) {
-    return { success: false, error: (e as Error).message };
-  }
-}
-
-export async function getProductCategoriesAction(
-  productId: string
-): Promise<ActionResult<string[]>> {
-  try {
-    await requireAdmin();
-    const client = wixClientAdmin();
-    const res = await client.categories.listCategoriesForItem(
-      itemRef(productId),
-      { treeReference: TREE_REFERENCE }
-    );
-    return { success: true, data: res.directCategoryIds ?? [] };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }
@@ -285,7 +261,9 @@ export async function updateProductAction(
     const parsed = productSchema.parse(input);
     const client = wixClientAdmin();
 
-    const existing = await client.productsV3.getProduct(id);
+    const existing = await client.productsV3.getProduct(id, {
+      fields: ["MEDIA_ITEMS_INFO", "DIRECT_CATEGORIES_INFO"],
+    });
     const core = buildV3Core(parsed);
     // Append new image URLs to existing media (V3 sets media inline).
     if (parsed.imageUrls.length) {
@@ -306,16 +284,10 @@ export async function updateProductAction(
       >[1]
     );
 
-    const currentRes = await client.categories.listCategoriesForItem(
-      itemRef(id),
-      { treeReference: TREE_REFERENCE }
-    );
-    await assignCategories(
-      client,
-      id,
-      parsed.categoryIds,
-      currentRes.directCategoryIds ?? []
-    );
+    const currentCats = (existing.directCategoriesInfo?.categories ?? [])
+      .map((c) => c._id ?? "")
+      .filter(Boolean);
+    await assignCategories(client, id, parsed.categoryIds, currentCats);
 
     revalidateStorefront();
     return { success: true, data: { id } };
