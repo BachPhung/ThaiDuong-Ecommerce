@@ -41,11 +41,11 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-stone-50 to-white">
+    <div className="min-h-screen bg-stone-100">
       <div className="px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-24 py-8 lg:py-12">
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-10">
+        <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
           {/* IMG */}
-          <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max">
+          <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max bg-white rounded-2xl border border-stone-200 shadow-sm p-4 md:p-6">
             <ProductImages
               items={product.media?.items}
               productName={product.name || "Sản phẩm"}
@@ -53,7 +53,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
           </div>
 
           {/* TEXTS */}
-          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-6">
+          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-6 bg-white rounded-2xl border border-stone-200 shadow-sm p-6 md:p-8">
             <div>
               <h1 className="text-3xl lg:text-4xl font-serif text-gray-900 mb-3">
                 {product.name}

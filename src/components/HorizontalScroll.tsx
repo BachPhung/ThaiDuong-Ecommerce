@@ -9,9 +9,9 @@ import {
   Children,
 } from "react";
 
-const GAP = 12;
-const ITEMS_DESKTOP = 4.5;
-const ITEMS_MOBILE = 2.5;
+const GAP = 20;
+const ITEMS_DESKTOP = 3.5;
+const ITEMS_MOBILE = 1.5;
 const BREAKPOINT_MD = 768;
 
 const HorizontalScroll = ({ children }: { children: ReactNode }) => {
@@ -134,7 +134,7 @@ const HorizontalScroll = ({ children }: { children: ReactNode }) => {
       {/* Scrollable Container */}
       <div
         ref={scrollRef}
-        className="flex overflow-x-auto scrollbar-hide scroll-smooth py-4"
+        className="flex overflow-x-auto scrollbar-hide scroll-smooth py-6"
         style={{ scrollbarWidth: "none", msOverflowStyle: "none", gap: GAP }}
       >
         {childArray.map((child, index) => (
@@ -183,7 +183,7 @@ const HorizontalScroll = ({ children }: { children: ReactNode }) => {
             onClick={handleTrackClick}
           >
             <div
-              className="absolute top-0 h-full bg-primary rounded-full transition-all duration-150"
+              className="absolute top-0 h-full bg-primary rounded-full"
               style={{
                 width: `${thumbWidth}%`,
                 left: `${(scrollProgress / 100) * (100 - thumbWidth)}%`,

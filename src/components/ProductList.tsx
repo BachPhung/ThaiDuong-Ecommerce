@@ -195,10 +195,12 @@ const ProductList = async ({
 
   if (horizontalScroll) {
     return (
-      <div className="py-8 max-w-[1400px] mx-auto px-4 md:px-8 lg:px-16">
-        {title && <SectionHeading uppercase>{title}</SectionHeading>}
-        <HorizontalScroll>{productCards}</HorizontalScroll>
-      </div>
+      <section className="py-12 md:py-16 bg-gradient-to-b from-stone-50 to-white">
+        <div className="max-w-[1400px] mx-auto px-4 md:px-8 lg:px-16">
+          {title && <SectionHeading uppercase>{title}</SectionHeading>}
+          <HorizontalScroll>{productCards}</HorizontalScroll>
+        </div>
+      </section>
     );
   }
 
