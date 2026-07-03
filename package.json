@@ -20,7 +20,9 @@
     "react-dom": "^18",
     "react-icons": "^5.5.0",
     "react-slick": "^0.31.0",
-    "slick-carousel": "^1.8.1"
+    "server-only": "^0.0.1",
+    "slick-carousel": "^1.8.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/js-cookie": "^3.0.6",

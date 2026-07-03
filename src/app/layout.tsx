@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
-import { WixClientContextProvider } from "@/context/wixContext";
 
 const inter = Inter({
   subsets: ["latin", "vietnamese"],
@@ -35,11 +32,7 @@ export default function RootLayout({
   return (
     <html lang="vi-VN">
       <body className={`${inter.variable} ${playfair.variable} font-sans`}>
-        <WixClientContextProvider>
-          <Navbar />
-          {children}
-          <Footer />
-        </WixClientContextProvider>
+        {children}
       </body>
     </html>
   );

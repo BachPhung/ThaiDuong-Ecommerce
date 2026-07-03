@@ -1,0 +1,224 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Image from "next/image";
+import { IoAddOutline, IoLayersOutline, IoSearchOutline } from "react-icons/io5";
+import Button from "@/components/ui/Button";
+import Spinner from "@/components/ui/Spinner";
+import { Input } from "@/components/ui/Field";
+import Price from "@/components/ui/Price";
+import { useToast } from "@/components/ui/Toast";
+import ProductDrawerForm from "@/components/admin/ProductDrawerForm";
+import BulkAddGrid from "@/components/admin/BulkAddGrid";
+import {
+  deleteProductAction,
+  listProductsAction,
+} from "@/app/admin/actions";
+import type { AdminProduct, CategoryOption } from "@/app/admin/types";
+
+const ProductsClient = ({
+  initialProducts,
+  categories,
+}: {
+  initialProducts: AdminProduct[];
+  categories: CategoryOption[];
+}) => {
+  const [products, setProducts] = useState(initialProducts);
+  const [search, setSearch] = useState("");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [editing, setEditing] = useState<AdminProduct | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const toast = useToast();
+
+  const categoryName = useMemo(() => {
+    const map = new Map(categories.map((c) => [c.id, c.name]));
+    return (id: string) => map.get(id) ?? id;
+  }, [categories]);
+
+  const refresh = () =>
+    startTransition(async () => {
+      const res = await listProductsAction();
+      if (res.success) setProducts(res.data);
+    });
+
+  const filtered = search.trim()
+    ? products.filter((p) =>
+        p.name.toLowerCase().includes(search.trim().toLowerCase())
+      )
+    : products;
+
+  const openCreate = () => {
+    setEditing(null);
+    setDrawerOpen(true);
+  };
+  const openEdit = (p: AdminProduct) => {
+    setEditing(p);
+    setDrawerOpen(true);
+  };
+
+  const doDelete = async (id: string) => {
+    const res = await deleteProductAction(id);
+    setConfirmId(null);
+    if (res.success) {
+      toast({ type: "success", message: "Đã xoá sản phẩm" });
+      setProducts((p) => p.filter((x) => x.id !== id));
+    } else {
+      toast({ type: "error", message: res.error });
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-2xl text-gray-900">Sản phẩm</h1>
+          <p className="text-sm text-gray-500">{products.length} sản phẩm</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <IoSearchOutline className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Input
+              placeholder="Tìm theo tên…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Button variant="secondary" onClick={() => setBulkOpen(true)}>
+            <IoLayersOutline /> Thêm nhiều
+          </Button>
+          <Button onClick={openCreate}>
+            <IoAddOutline /> Thêm sản phẩm
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-gray-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Ảnh</th>
+                <th className="px-4 py-3 font-medium">Tên</th>
+                <th className="px-4 py-3 font-medium">Giá</th>
+                <th className="px-4 py-3 font-medium">Danh mục</th>
+                <th className="px-4 py-3 font-medium">Hiện</th>
+                <th className="px-4 py-3 text-right font-medium">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
+                    Không có sản phẩm
+                  </td>
+                </tr>
+              )}
+              {filtered.map((p) => (
+                <tr key={p.id} className="hover:bg-stone-50/60">
+                  <td className="px-4 py-3">
+                    <div className="relative h-12 w-12 overflow-hidden rounded-md border border-stone-200 bg-stone-50">
+                      {p.imageUrl && (
+                        <Image
+                          src={p.imageUrl}
+                          alt=""
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 font-medium text-gray-800">
+                    {p.name}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Price price={p.price} discountedPrice={p.discountedPrice} />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      {p.categoryIds.map((id) => (
+                        <span
+                          key={id}
+                          className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-gray-600"
+                        >
+                          {categoryName(id)}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-block h-2.5 w-2.5 rounded-full ${
+                        p.visible ? "bg-primary" : "bg-gray-300"
+                      }`}
+                      title={p.visible ? "Đang hiển thị" : "Đang ẩn"}
+                    />
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-2">
+                      {confirmId === p.id ? (
+                        <>
+                          <button
+                            onClick={() => doDelete(p.id)}
+                            className="rounded px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700"
+                          >
+                            Xoá
+                          </button>
+                          <button
+                            onClick={() => setConfirmId(null)}
+                            className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100"
+                          >
+                            Huỷ
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => openEdit(p)}
+                            className="rounded px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10"
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            onClick={() => setConfirmId(p.id)}
+                            className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                          >
+                            Xoá
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {isPending && (
+          <div className="flex items-center justify-center gap-2 border-t border-stone-100 py-2 text-xs text-gray-400">
+            <Spinner /> Đang tải lại…
+          </div>
+        )}
+      </div>
+
+      <ProductDrawerForm
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        categories={categories}
+        product={editing}
+        onSaved={refresh}
+      />
+      <BulkAddGrid
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        categories={categories}
+        onSaved={refresh}
+      />
+    </div>
+  );
+};
+
+export default ProductsClient;
