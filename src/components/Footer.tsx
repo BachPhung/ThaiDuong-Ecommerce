@@ -1,5 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import StoreMap from "./ui/StoreMap";
+
+const STORE_ADDRESS =
+  "Ki ốt số 10 Đường Hoàng Xá, Xã Quốc Oai, Thành phố Hà Nội, Việt Nam";
+
+// Points to the business's Google Maps listing (not just the geocoded street)
+const STORE_MAP_QUERY =
+  "Công Ty TNHH Dịch Vụ Thương Mại Tổng Hợp Thái Dương, Quốc Oai, Hà Nội";
 
 const Footer = () => {
   return (
@@ -7,7 +15,7 @@ const Footer = () => {
       {/* TOP */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10">
         {/* LEFT */}
-        <div className="md:col-span-6 flex flex-col gap-4">
+        <div className="md:col-span-4 flex flex-col gap-4">
           <Link href="/" className="flex items-center gap-3 shrink-0">
             <Image src="/logo.png" alt="Logo" width={44} height={44} />
             <div className="hidden lg:block">
@@ -19,9 +27,7 @@ const Footer = () => {
               </div>
             </div>
           </Link>
-          <p className="mt-1">
-            Ki ốt số 10 Đường Hoàng Xá, Xã Quốc Oai, Thành phố Hà Nội, Việt Nam
-          </p>
+          <p className="mt-1">{STORE_ADDRESS}</p>
           <span className="font-semibold text-white">
             thaiduong.ltd.co@gmail.com
           </span>
@@ -33,7 +39,7 @@ const Footer = () => {
           </span>
         </div>
         {/* DỊCH VỤ */}
-        <div className="md:col-span-3 flex flex-col">
+        <div className="md:col-span-2 flex flex-col">
           <h2 className="font-medium text-base text-white">DỊCH VỤ</h2>
           <div className="mt-4 flex flex-col gap-3">
             <Link href="" className="hover:text-white transition-colors">
@@ -60,6 +66,11 @@ const Footer = () => {
               Chính sách thanh toán
             </Link>
           </div>
+        </div>
+        {/* CỬA HÀNG - MAP */}
+        <div className="md:col-span-3 flex flex-col">
+          <h2 className="font-medium text-base text-white">CỬA HÀNG</h2>
+          <StoreMap query={STORE_MAP_QUERY} className="mt-4 h-[200px]" />
         </div>
       </div>
       {/* BOTTOM */}
