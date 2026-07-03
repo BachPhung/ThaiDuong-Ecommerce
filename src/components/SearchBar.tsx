@@ -12,7 +12,7 @@ const SearchBar = () => {
     const name = formData.get("name") as string;
 
     if (name) {
-      router.push(`/list?name=${name}`);
+      router.push(`/list?name=${encodeURIComponent(name)}`);
     }
   };
 
@@ -25,9 +25,14 @@ const SearchBar = () => {
         type="text"
         name="name"
         placeholder="Từ khóa cần tìm"
+        aria-label="Tìm kiếm sản phẩm"
         className="flex-1 px-4 py-2.5 text-sm outline-none text-gray-700 placeholder:text-gray-400"
       />
-      <button className="px-4 py-2.5 text-gray-500 hover:text-primary transition-colors border-l border-gray-200">
+      <button
+        type="submit"
+        aria-label="Tìm kiếm"
+        className="px-4 py-2.5 text-gray-500 hover:text-primary transition-colors border-l border-gray-200"
+      >
         <IoSearch className="text-lg" />
       </button>
     </form>

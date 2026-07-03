@@ -15,7 +15,8 @@ interface SliderRef {
 interface Slide {
   id: number;
   image: string;
-  title: string;
+  alt: string;
+  title?: string;
   subtitle?: string;
   description?: string;
   buttonText?: string;
@@ -26,26 +27,27 @@ const slides: Slide[] = [
   {
     id: 1,
     image: "/phong-khach.webp",
+    alt: "Nội thất phòng khách cao cấp Thái Dương",
     title: "Phòng khách",
     description: "Nội thất phòng khách cao cấp",
     buttonText: "Xem ngay",
-    buttonLink: "/category/phong-khach",
+    buttonLink: "/list?category=tat-ca-san-pham",
   },
   {
     id: 2,
     image: "/thiet-bi-phong-tam.jpg",
-    title: "",
+    alt: "Thiết bị phòng tắm Thái Dương",
     buttonText: "Khám phá",
-    buttonLink: "/category/thiet-bi-phong-tam",
+    buttonLink: "/list?category=thiết-bị-phòng-tắm",
   },
   {
     id: 3,
     image: "/gach-op-lat.jpg",
-    title: "",
+    alt: "Gạch ốp lát đa dạng mẫu mã",
     subtitle: "Đa dạng mẫu mã",
     description: "Gạch vân đá marble, gạch vân gỗ, gạch giả cổ...",
     buttonText: "Xem sản phẩm",
-    buttonLink: "/category/gach-op-lat",
+    buttonLink: "/list?category=gach-op-lat",
   },
 ];
 
@@ -83,31 +85,33 @@ const HeroCarousel = () => {
               {/* Background Image */}
               <Image
                 src={slide.image}
-                alt={slide.title}
+                alt={slide.alt}
                 fill
                 className="object-cover"
                 priority={slide.id === 1}
                 sizes="100vw"
               />
 
-              {/* Overlay Gradient */}
-              <div className="absolute inset-0 to-transparent" />
+              {/* Overlay scrim for text legibility (darker on the left where the text sits) */}
+              <div className="absolute inset-0 bg-gradient-to-r from-black/20 via-black/10 to-transparent" />
 
               {/* Decorative Elements */}
               <div className="absolute inset-0 opacity-30 pointer-events-none">
-                <div className="absolute top-10 left-10 w-32 h-32 rounded-full bg-yellow-400/30 blur-3xl" />
-                <div className="absolute bottom-20 right-20 w-48 h-48 rounded-full bg-orange-400/20 blur-3xl" />
+                <div className="absolute top-10 left-10 w-32 h-32 rounded-full bg-accent-gold/30 blur-3xl" />
+                <div className="absolute bottom-20 right-20 w-48 h-48 rounded-full bg-primary/20 blur-3xl" />
               </div>
 
               {/* Content */}
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full px-8 md:px-16 lg:px-24 xl:px-32">
                   <div className="max-w-2xl">
-                    <h2 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold text-white mb-4 drop-shadow-lg">
-                      {slide.title}
-                    </h2>
+                    {slide.title && (
+                      <h2 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-serif font-bold text-white mb-4 drop-shadow-lg">
+                        {slide.title}
+                      </h2>
+                    )}
                     {slide.subtitle && (
-                      <p className="text-xl md:text-2xl lg:text-3xl text-yellow-300 font-medium mb-4 drop-shadow-md">
+                      <p className="text-xl md:text-2xl lg:text-3xl text-accent-gold font-medium mb-4 drop-shadow-md">
                         {slide.subtitle}
                       </p>
                     )}
@@ -119,7 +123,7 @@ const HeroCarousel = () => {
                     {slide.buttonText && slide.buttonLink && (
                       <Link
                         href={slide.buttonLink}
-                        className="inline-block px-8 py-3 bg-yellow-500 hover:bg-yellow-400 text-red-900 font-semibold rounded-sm transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105"
+                        className="inline-block px-8 py-3 bg-accent-gold hover:brightness-95 text-primary-dark font-semibold rounded-sm transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105"
                       >
                         {slide.buttonText}
                       </Link>

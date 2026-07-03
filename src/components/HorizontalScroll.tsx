@@ -114,7 +114,7 @@ const HorizontalScroll = ({ children }: { children: ReactNode }) => {
             ? "opacity-100 translate-x-0"
             : "opacity-0 -translate-x-4 pointer-events-none"
         }`}
-        aria-label="Scroll left"
+        aria-label="Xem sản phẩm trước"
       >
         <svg
           className="w-4 h-4 md:w-5 md:h-5"
@@ -158,7 +158,7 @@ const HorizontalScroll = ({ children }: { children: ReactNode }) => {
             ? "opacity-100 translate-x-0"
             : "opacity-0 translate-x-4 pointer-events-none"
         }`}
-        aria-label="Scroll right"
+        aria-label="Xem sản phẩm tiếp"
       >
         <svg
           className="w-4 h-4 md:w-5 md:h-5"

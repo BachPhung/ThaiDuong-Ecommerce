@@ -1,5 +1,6 @@
 import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
+import Price from "@/components/ui/Price";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
@@ -57,35 +58,26 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
               <h1 className="text-3xl lg:text-4xl font-serif text-gray-900 mb-3">
                 {product.name}
               </h1>
-              <p className="text-gray-600 leading-relaxed">
-                {product.description}
-              </p>
+              {product.description && (
+                <div
+                  className="text-gray-600 leading-relaxed prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{
+                    __html: sanitizeHtml(product.description),
+                  }}
+                />
+              )}
             </div>
 
             <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />
 
             {/* Price */}
             <div className="bg-stone-50 rounded-xl p-5 border border-stone-100">
-              {product.price?.price === product.price?.discountedPrice ? (
-                <p className="font-semibold text-3xl text-primary">
-                  {Number(product.price?.price).toLocaleString("vi-VN")}₫
-                </p>
-              ) : (
-                <div className="flex items-center gap-4">
-                  <span className="text-lg text-gray-500 line-through">
-                    {Number(product.price?.price).toLocaleString("vi-VN")}₫
-                  </span>
-                  <p className="font-semibold text-3xl text-primary">
-                    {Number(product.price?.discountedPrice).toLocaleString(
-                      "vi-VN"
-                    )}
-                    ₫
-                  </p>
-                  <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded">
-                    GIẢM GIÁ
-                  </span>
-                </div>
-              )}
+              <Price
+                price={product.price?.price}
+                discountedPrice={product.price?.discountedPrice}
+                size="lg"
+                showDiscountBadge
+              />
             </div>
 
             <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />

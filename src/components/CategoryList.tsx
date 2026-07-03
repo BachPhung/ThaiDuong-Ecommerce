@@ -1,6 +1,8 @@
 import { categories as categoriesModule } from "@wix/categories";
 import Image from "next/image";
+import Link from "next/link";
 import { wixClientServer } from "@/lib/wixClientServer";
+import SectionHeading from "./ui/SectionHeading";
 
 type CategoryItem = {
   id: string;
@@ -37,7 +39,7 @@ const CategoryCard = ({
   className?: string;
 }) => {
   return (
-    <a
+    <Link
       href={`/list?category=${category.slug}`}
       className={`group relative overflow-hidden cursor-pointer ${className}`}
     >
@@ -50,14 +52,11 @@ const CategoryCard = ({
         className="object-cover transition-transform duration-700 group-hover:scale-110"
       />
       <div className="absolute bottom-0 left-0 right-0 z-20 p-4 md:p-6">
-        <div className="relative">
-          <span className="text-white text-sm md:text-base lg:text-lg font-medium tracking-wider drop-shadow-lg">
-            {category.name}
-          </span>
-          <div className="absolute -bottom-2 left-0 w-0 h-0.5 bg-white/80 group-hover:w-full transition-all duration-500" />
-        </div>
+        <span className="text-white text-sm md:text-base lg:text-lg font-medium tracking-wider drop-shadow-lg">
+          {category.name}
+        </span>
       </div>
-    </a>
+    </Link>
   );
 };
 
@@ -148,20 +147,7 @@ const CategoryList = async () => {
 
   return (
     <section className="py-12 md:py-16 px-4 md:px-8 lg:px-16 max-w-[1400px] mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-center gap-4 mb-10 md:mb-14">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-primary" />
-          <div className="w-24 md:w-40 h-px bg-gradient-to-r from-primary/60 to-stone-300" />
-        </div>
-        <h2 className="text-xl md:text-2xl lg:text-3xl font-medium text-primary tracking-widest whitespace-nowrap">
-          DANH MỤC SẢN PHẨM
-        </h2>
-        <div className="flex items-center gap-2">
-          <div className="w-24 md:w-40 h-px bg-gradient-to-l from-primary/60 to-stone-300" />
-          <div className="w-2 h-2 rounded-full bg-primary" />
-        </div>
-      </div>
+      <SectionHeading>DANH MỤC SẢN PHẨM</SectionHeading>
 
       {/* Category Grid */}
       <div className="flex flex-col gap-4 md:gap-5">{renderCategoryGrid()}</div>

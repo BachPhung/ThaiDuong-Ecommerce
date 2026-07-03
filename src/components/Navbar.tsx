@@ -77,8 +77,8 @@ const Navbar = () => {
                   <div className="text-2xl font-serif tracking-wider text-primary">
                     THÁI DƯƠNG
                   </div>
-                  <div className="text-xs text-gray-500 tracking-widest">
-                    NỘI THẤT CAO CẤP
+                  <div className="text-xs text-gray-500 tracking-wide">
+                    GẠCH ỐP LÁT · THIẾT BỊ VỆ SINH · VẬT LIỆU XÂY DỰNG
                   </div>
                 </div>
               </Link>

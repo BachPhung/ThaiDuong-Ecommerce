@@ -3,7 +3,7 @@ import Link from "next/link";
 
 const Footer = () => {
   return (
-    <div className="py-24 px-4 md:px-8 lg:px-16 xl:32 2xl:px-64 bg-beige text-sm mt-24">
+    <div className="py-24 px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 bg-beige text-sm mt-24">
       {/* TOP */}
       <div className="flex flex-col md:flex-row justify-between gap-24">
         {/* LEFT */}
@@ -14,8 +14,8 @@ const Footer = () => {
               <div className="text-2xl font-serif tracking-wider text-primary">
                 THÁI DƯƠNG
               </div>
-              <div className="text-xs text-gray-500 tracking-widest">
-                NỘI THẤT CAO CẤP
+              <div className="text-xs text-gray-500 tracking-wide">
+                GẠCH ỐP LÁT · THIẾT BỊ VỆ SINH · VẬT LIỆU XÂY DỰNG
               </div>
             </div>
           </Link>
@@ -29,13 +29,13 @@ const Footer = () => {
         {/* CENTER */}
         <div className="hidden lg:flex justify-between w-1/2">
           <div className="flex flex-col">
-            <h1 className="font-medium text-lg">DỊCH VỤ</h1>
+            <h2 className="font-medium text-lg">DỊCH VỤ</h2>
             <div className="mt-4 flex flex-col gap-6">
               <Link href="">Về Chúng Tôi</Link>
             </div>
           </div>
           <div className="flex flex-col">
-            <h1 className="font-medium text-lg">HƯỚNG DẪN MUA HÀNG</h1>
+            <h2 className="font-medium text-lg">HƯỚNG DẪN MUA HÀNG</h2>
             <div className=" mt-4 flex flex-col gap-6">
               <Link href="">Chính sách giao nhận hàng</Link>
               <Link href="">Chính sách đổi trả hàng</Link>
