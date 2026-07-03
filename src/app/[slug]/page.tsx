@@ -33,8 +33,6 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
     .limit(100)
     .find();
 
-  console.log("allProducts: ", allProducts);
-
   const product = allProducts.items.find((p) => p.slug === slug);
 
   if (!product) {
@@ -47,7 +45,10 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-10">
           {/* IMG */}
           <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max">
-            <ProductImages items={product.media?.items} />
+            <ProductImages
+              items={product.media?.items}
+              productName={product.name || "Sản phẩm"}
+            />
           </div>
 
           {/* TEXTS */}
@@ -66,21 +67,21 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
             {/* Price */}
             <div className="bg-stone-50 rounded-xl p-5 border border-stone-100">
               {product.price?.price === product.price?.discountedPrice ? (
-                <h2 className="font-semibold text-3xl text-primary">
+                <p className="font-semibold text-3xl text-primary">
                   {Number(product.price?.price).toLocaleString("vi-VN")}₫
-                </h2>
+                </p>
               ) : (
                 <div className="flex items-center gap-4">
-                  <h3 className="text-lg text-gray-400 line-through">
+                  <span className="text-lg text-gray-500 line-through">
                     {Number(product.price?.price).toLocaleString("vi-VN")}₫
-                  </h3>
-                  <h2 className="font-semibold text-3xl text-primary">
+                  </span>
+                  <p className="font-semibold text-3xl text-primary">
                     {Number(product.price?.discountedPrice).toLocaleString(
                       "vi-VN"
                     )}
                     ₫
-                  </h2>
-                  <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded">
+                  </p>
+                  <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded">
                     GIẢM GIÁ
                   </span>
                 </div>

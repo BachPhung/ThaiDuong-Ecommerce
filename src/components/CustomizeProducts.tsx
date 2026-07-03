@@ -48,12 +48,17 @@ const CustomizeProducts = ({
     });
   };
 
+  const allOptionsSelected =
+    Object.keys(selectedOptions).length === productOptions.length;
+  const selectedOutOfStock =
+    allOptionsSelected && !isVariantInStock(selectedOptions);
+
   return (
     <div className="flex flex-col gap-6">
       {productOptions.map((option) => (
         <div className="flex flex-col gap-4" key={option.name}>
-          <h4 className="font-medium">Choose a {option.name}</h4>
-          <ul className="flex items-center gap-3">
+          <h4 className="font-medium">Chọn {option.name}</h4>
+          <ul className="flex items-center flex-wrap gap-3">
             {option.choices?.map((choice) => {
               const disabled = !isVariantInStock({
                 ...selectedOptions,
@@ -68,69 +73,59 @@ const CustomizeProducts = ({
                 : () => handleOptionSelect(option.name!, choice.description!);
 
               return option.name === "Color" ? (
-                <li
-                  className="w-8 h-8 rounded-full ring-1 ring-gray-300 relative"
-                  style={{
-                    backgroundColor: choice.value,
-                    cursor: disabled ? "not-allowed" : "pointer",
-                  }}
-                  onClick={clickHandler}
-                  key={choice.description}
-                >
-                  {selected && (
-                    <div className="absolute w-10 h-10 rounded-full ring-2 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-                  )}
-                  {disabled && (
-                    <div className="absolute w-10 h-[2px] bg-red-400 rotate-45 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-                  )}
+                <li key={choice.description}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={clickHandler}
+                    title={choice.description}
+                    aria-label={`Màu ${choice.description}${
+                      disabled ? " (hết hàng)" : ""
+                    }`}
+                    aria-pressed={selected}
+                    className="w-11 h-11 flex items-center justify-center rounded-full disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  >
+                    <span
+                      className={`w-8 h-8 rounded-full ring-1 ring-gray-300 relative overflow-hidden ${
+                        selected ? "ring-2 ring-primary ring-offset-2" : ""
+                      }`}
+                      style={{ backgroundColor: choice.value }}
+                    >
+                      {disabled && (
+                        <span className="absolute w-full h-[2px] bg-red-500 rotate-45 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
+                      )}
+                    </span>
+                  </button>
                 </li>
               ) : (
-                <li
-                  className="ring-1 ring-lama text-lama rounded-md py-1 px-4 text-sm"
-                  style={{
-                    cursor: disabled ? "not-allowed" : "pointer",
-                    backgroundColor: selected
-                      ? "#f35c7a"
-                      : disabled
-                      ? "#FBCFE8"
-                      : "white",
-                    color: selected || disabled ? "white" : "#f35c7a",
-                    boxShadow: disabled ? "none" : "",
-                  }}
-                  key={choice.description}
-                  onClick={clickHandler}
-                >
-                  {choice.description}
+                <li key={choice.description}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={clickHandler}
+                    aria-pressed={selected}
+                    className={`min-h-[44px] rounded-md py-1 px-4 text-sm ring-1 transition-colors cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                      selected
+                        ? "bg-primary text-white ring-primary"
+                        : disabled
+                        ? "bg-stone-100 text-gray-400 ring-stone-200"
+                        : "bg-white text-primary ring-primary hover:bg-primary/5"
+                    }`}
+                  >
+                    {choice.description}
+                  </button>
                 </li>
               );
             })}
           </ul>
         </div>
       ))}
-      {/* COLOR */}
-      {/* 
-          <ul className="flex items-center gap-3">
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-pointer relative bg-red-500">
-              <div className="absolute w-10 h-10 rounded-full ring-2 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-            </li>
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-pointer relative bg-blue-500"></li>
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-not-allowed relative bg-green-500">
-              <div className="absolute w-10 h-[2px] bg-red-400 rotate-45 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-            </li>
-          </ul> */}
-      {/* OTHERS */}
-      {/* <h4 className="font-medium">Choose a size</h4>
-      <ul className="flex items-center gap-3">
-        <li className="ring-1 ring-lama text-lama rounded-md py-1 px-4 text-sm cursor-pointer">
-          Small
-        </li>
-        <li className="ring-1 ring-lama text-white bg-lama rounded-md py-1 px-4 text-sm cursor-pointer">
-          Medium
-        </li>
-        <li className="ring-1 ring-pink-200 text-white bg-pink-200 rounded-md py-1 px-4 text-sm cursor-not-allowed">
-          Large
-        </li>
-      </ul> */}
+
+      {selectedOutOfStock && (
+        <p className="text-sm text-red-600" role="status">
+          Tổ hợp lựa chọn này hiện đã hết hàng.
+        </p>
+      )}
     </div>
   );
 };
