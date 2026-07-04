@@ -7,7 +7,7 @@ import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import ProductCard from "./ui/ProductCard";
 import SectionHeading from "./ui/SectionHeading";
 
-const PRODUCT_PER_PAGE = 12;
+const PRODUCT_PER_PAGE = 20;
 const MAX_LIMIT = 100;
 
 function applyFilters(
