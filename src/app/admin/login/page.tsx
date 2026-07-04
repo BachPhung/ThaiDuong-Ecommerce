@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Suspense } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { loginAction } from "./actions";
@@ -16,7 +17,7 @@ function SubmitButton() {
   );
 }
 
-export default function AdminLoginPage() {
+function LoginForm() {
   const [state, formAction] = useFormState(loginAction, {});
   const from = useSearchParams().get("from") ?? "";
 
@@ -65,5 +66,13 @@ export default function AdminLoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }
