@@ -18,9 +18,10 @@ const CONTENT_LINKS = [
 ];
 
 const itemBase =
-  "inline-flex items-center gap-1 whitespace-nowrap border-b-2 px-3 py-4 text-xs font-medium uppercase tracking-wide transition-colors xl:text-sm";
-const active = "border-primary text-primary";
-const inactive = "border-transparent text-gray-700 hover:text-primary";
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-t border-b-2 px-3 py-4 text-xs font-semibold uppercase tracking-wide transition-colors xl:text-sm";
+const active = "border-accent-gold text-primary";
+const inactive =
+  "border-transparent text-primary hover:bg-primary/5 hover:text-primary-dark";
 
 const CategoryNav = () => {
   const [categories, setCategories] = useState<Cat[]>([]);
