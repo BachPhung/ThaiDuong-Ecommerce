@@ -3,8 +3,7 @@ import ProductImages from "@/components/ProductImages";
 import Price from "@/components/ui/Price";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { applyFlashSaleOverlay, getActiveDiscountMap } from "@/lib/flashSaleOverlay";
-import { notFound, permanentRedirect } from "next/navigation";
-import { slugify } from "@/lib/filterUtils";
+import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 
 export const runtime = "edge";
@@ -36,15 +35,8 @@ async function findProductBySlug(client: WixClient, slug: string) {
 const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const wixClient = await wixClientServer();
   const slug = decodeURIComponent(params.slug);
-
-  // All product slugs are normalized to ASCII (see admin create + the slug
-  // migration). Any legacy/diacritic URL is 301-redirected to its ASCII form
-  // so old links keep working and the page always hits the fast .eq(slug) path.
-  // slugify is idempotent, so ASCII slugs pass through without redirecting.
-  const canonicalSlug = slugify(slug);
-  if (canonicalSlug && canonicalSlug !== slug) {
-    permanentRedirect(`/${canonicalSlug}`);
-  }
+  // Legacy diacritic URLs are 308-redirected to their ASCII slug in middleware
+  // (src/middleware.ts) before this renders, so `slug` is always ASCII here.
 
   // Fetch the product and warm the flash-sale discount map in parallel — the
   // map doesn't depend on the product, so overlapping the two Wix round-trips

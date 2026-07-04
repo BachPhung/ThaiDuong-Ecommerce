@@ -1,5 +1,6 @@
 import { products } from "@wix/stores";
 import { FilterConfig } from "@/components/Filter";
+import { slugify } from "./slug";
 
 type FilterFieldConfig = {
   key: string;
@@ -20,16 +21,6 @@ const filterFieldConfigs: FilterFieldConfig[] = [
     getValue: (product) => product.productType,
   },
 ];
-
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
 
 function extractFilterOptions(
   products: products.Product[],
