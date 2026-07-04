@@ -10,7 +10,9 @@ export default function PublicLayout({
   return (
     <WixClientContextProvider>
       <Navbar />
-      {children}
+      {/* Reserve at least a viewport of height so the footer never jumps up
+          into the empty gap during a client-side route transition. */}
+      <main className="min-h-screen">{children}</main>
       <Footer />
     </WixClientContextProvider>
   );
