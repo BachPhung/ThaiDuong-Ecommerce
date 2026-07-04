@@ -4,17 +4,10 @@ import Link from "next/link";
 import Menu from "./Menu";
 import Image from "next/image";
 import SearchBar from "./SearchBar";
-import CategoryDropdown from "./CategoryDropdown";
+import CategoryNav from "./CategoryNav";
 import { FaPhoneAlt, FaClock } from "react-icons/fa";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-
-const navLinks = [
-  { name: "TRANG CHỦ", href: "/" },
-  { name: "DỰ ÁN", href: "/du-an" },
-  { name: "ĐỐI TÁC", href: "/doi-tac" },
-  { name: "LIÊN HỆ", href: "/lien-he" },
-];
 
 const TOP_HEADER_HEIGHT = 60;
 const NAV_HEIGHT = 56;
@@ -151,24 +144,8 @@ const Navbar = () => {
                 </Link>
               )}
 
-              {/* Category Dropdown */}
-              <CategoryDropdown />
-
-              {/* Navigation Links */}
-              <nav className="flex-1">
-                <ul className="flex items-center justify-center gap-1 xl:gap-2">
-                  {navLinks.map((link) => (
-                    <li key={link.name}>
-                      <Link
-                        href={link.href}
-                        className="px-3 py-4 text-xs xl:text-sm font-medium text-gray-700 hover:text-primary transition-colors whitespace-nowrap"
-                      >
-                        {link.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+              {/* Horizontal category + content navigation */}
+              <CategoryNav />
             </div>
           </div>
         </div>

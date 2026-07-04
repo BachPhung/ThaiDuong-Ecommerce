@@ -7,6 +7,8 @@ import { wixClientServer } from "@/lib/wixClientServer";
 import { applyFlashSaleOverlay, getActiveDiscountMap } from "@/lib/flashSaleOverlay";
 import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
+import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
+import { buildCategoryPath, pickProductCategoryId } from "@/lib/categoryPath";
 
 export const runtime = "edge";
 
@@ -89,14 +91,34 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
 
   // getProduct is request-cached (shared with generateMetadata); warm the
   // flash-sale discount map in parallel to overlap the Wix round-trips.
-  const [product] = await Promise.all([
+  const wixClient = await wixClientServer();
+  const [product, catRes] = await Promise.all([
     getProduct(slug),
+    wixClient.categories.searchCategories(
+      {},
+      { treeReference: { appNamespace: "@wix/stores" } }
+    ),
     getActiveDiscountMap(),
   ]);
 
   if (!product) {
     return notFound();
   }
+
+  // Breadcrumb: Trang chủ / [category path] / product name.
+  const allCategories = catRes.categories || [];
+  const categoryPath = buildCategoryPath(
+    allCategories,
+    pickProductCategoryId(allCategories, product.collectionIds)
+  );
+  const breadcrumbItems: Crumb[] = [
+    { label: "Trang chủ", href: "/" },
+    ...categoryPath.map((c) => ({
+      label: c.name,
+      href: `/list?category=${c.slug}`,
+    })),
+    { label: product.name || "Sản phẩm" },
+  ];
 
   // Overlay any active flash-sale price onto the product before display.
   const [pricedProduct] = await applyFlashSaleOverlay([product]);
@@ -136,6 +158,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <div className="px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-24 py-8 lg:py-12">
+        <Breadcrumb items={breadcrumbItems} className="mb-6" />
         <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
           {/* IMG */}
           <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max bg-white rounded-2xl border border-stone-200 shadow-sm p-4 md:p-6">
