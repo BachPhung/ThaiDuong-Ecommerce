@@ -123,7 +123,7 @@ const CustomizeProducts = ({
 
       {selectedOutOfStock && (
         <p className="text-sm text-red-600" role="status">
-          Tổ hợp lựa chọn này hiện đã hết hàng.
+          Mẫu bạn chọn hiện tạm hết hàng — vui lòng liên hệ để được tư vấn mẫu tương tự.
         </p>
       )}
     </div>
