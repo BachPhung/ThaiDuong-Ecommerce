@@ -38,3 +38,4 @@ next-env.d.ts
 # Python bytecode (from .claude skills)
 __pycache__/
 *.pyc
+.env
