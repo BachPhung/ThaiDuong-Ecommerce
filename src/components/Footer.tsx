@@ -17,7 +17,7 @@ const Footer = () => {
         {/* LEFT */}
         <div className="md:col-span-4 flex flex-col gap-4">
           <Link href="/" className="flex items-center gap-3 shrink-0">
-            <Image src="/logo.png" alt="Logo" width={44} height={44} />
+            <Image src="/logo.png" alt="" width={44} height={44} />
             <div className="hidden lg:block">
               <div className="text-xl font-serif tracking-wider text-white">
                 THÁI DƯƠNG

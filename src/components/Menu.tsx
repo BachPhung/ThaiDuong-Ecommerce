@@ -99,14 +99,14 @@ const Menu = () => {
 
   return (
     <div>
-      <Image
-        src="/menu.png"
-        alt="Menu"
-        width={28}
-        height={28}
-        className="cursor-pointer"
+      <button
+        type="button"
+        aria-label="Mở menu"
         onClick={() => setOpen(true)}
-      />
+        className="cursor-pointer"
+      >
+        <Image src="/menu.png" alt="" width={28} height={28} />
+      </button>
 
       {/* Overlay */}
       {open && (
@@ -125,7 +125,12 @@ const Menu = () => {
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-primary">
           <span className="text-white font-medium">Menu</span>
-          <button onClick={() => setOpen(false)} className="text-white">
+          <button
+            type="button"
+            aria-label="Đóng menu"
+            onClick={() => setOpen(false)}
+            className="text-white"
+          >
             <IoClose className="text-2xl" />
           </button>
         </div>

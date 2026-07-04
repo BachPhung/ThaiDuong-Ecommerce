@@ -39,7 +39,7 @@ const Navbar = () => {
       <div className="md:hidden fixed top-0 left-0 right-0 z-50">
         <div className="h-16 px-4 bg-white flex items-center justify-between border-b border-gray-100 shadow-sm">
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/logo.png" alt="Logo" width={40} height={40} />
+            <Image src="/logo.png" alt="" width={40} height={40} />
             <span className="text-base font-serif text-primary">
               THÁI DƯƠNG
             </span>
@@ -68,7 +68,7 @@ const Navbar = () => {
               <Link href="/" className="flex items-center gap-3 shrink-0">
                 <Image
                   src="/logo.png"
-                  alt="Logo"
+                  alt=""
                   width={56}
                   height={56}
                   className="h-[56px] w-auto object-contain"
@@ -140,7 +140,7 @@ const Navbar = () => {
                 >
                   <Image
                     src="/logo.png"
-                    alt="Logo"
+                    alt=""
                     width={40}
                     height={40}
                     className="h-[40px] w-auto object-contain"
