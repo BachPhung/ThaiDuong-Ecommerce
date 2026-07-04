@@ -1,3 +1,5 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
 import Price from "@/components/ui/Price";
@@ -7,6 +9,16 @@ import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 
 export const runtime = "edge";
+
+const BASE_URL = (
+  process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
+).replace(/\/+$/, "");
+
+/** Strip HTML to plain text and cap the length (for meta descriptions). */
+function toPlainText(html: string, max = 160): string {
+  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
 
 type WixClient = Awaited<ReturnType<typeof wixClientServer>>;
 
@@ -32,18 +44,53 @@ async function findProductBySlug(client: WixClient, slug: string) {
   return all.items.find((p) => p.slug === slug) ?? null;
 }
 
-const SinglePage = async ({ params }: { params: { slug: string } }) => {
+/**
+ * Request-cached product lookup so generateMetadata and the page render share a
+ * single Wix fetch (React cache dedupes identical calls within one request).
+ */
+const getProduct = cache(async (slug: string) => {
   const wixClient = await wixClientServer();
+  return findProductBySlug(wixClient, slug);
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
+  const slug = decodeURIComponent(params.slug);
+  const product = await getProduct(slug);
+  if (!product) return {};
+
+  const url = `${BASE_URL}/${slug}`;
+  const description =
+    toPlainText(product.description || "") ||
+    `${product.name} — sản phẩm chính hãng tại Thái Dương VLXD.`;
+  const image = product.media?.mainMedia?.image?.url;
+
+  return {
+    title: `${product.name} — Thái Dương`,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title: product.name || undefined,
+      description,
+      url,
+      type: "website",
+      images: image ? [{ url: image }] : undefined,
+    },
+  };
+}
+
+const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const slug = decodeURIComponent(params.slug);
   // Legacy diacritic URLs are 308-redirected to their ASCII slug in middleware
   // (src/middleware.ts) before this renders, so `slug` is always ASCII here.
 
-  // Fetch the product and warm the flash-sale discount map in parallel — the
-  // map doesn't depend on the product, so overlapping the two Wix round-trips
-  // shaves sequential latency. getActiveDiscountMap is request-cached, so
-  // applyFlashSaleOverlay below reuses this result without a second fetch.
+  // getProduct is request-cached (shared with generateMetadata); warm the
+  // flash-sale discount map in parallel to overlap the Wix round-trips.
   const [product] = await Promise.all([
-    findProductBySlug(wixClient, slug),
+    getProduct(slug),
     getActiveDiscountMap(),
   ]);
 
@@ -54,8 +101,40 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
   // Overlay any active flash-sale price onto the product before display.
   const [pricedProduct] = await applyFlashSaleOverlay([product]);
 
+  // Product structured data (JSON-LD) for rich results on Google.
+  const displayPrice =
+    pricedProduct.price?.discountedPrice ?? pricedProduct.price?.price;
+  const images = (product.media?.items ?? [])
+    .map((item) => item.image?.url)
+    .filter((u): u is string => Boolean(u));
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    ...(images.length ? { image: images } : {}),
+    ...(product.description
+      ? { description: toPlainText(product.description, 5000) }
+      : {}),
+    ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
+    ...(displayPrice
+      ? {
+          offers: {
+            "@type": "Offer",
+            priceCurrency: "VND",
+            price: String(displayPrice),
+            availability: "https://schema.org/InStock",
+            url: `${BASE_URL}/${slug}`,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="min-h-screen bg-stone-100">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-24 py-8 lg:py-12">
         <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
           {/* IMG */}
