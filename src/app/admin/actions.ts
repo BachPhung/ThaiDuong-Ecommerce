@@ -7,6 +7,7 @@ import { z } from "zod";
 import { productsV3 } from "@wix/stores";
 import { wixClientAdmin, WIX_STORES_APP_ID } from "@/lib/wixClientAdmin";
 import { ADMIN_COOKIE_NAME, verifySessionToken } from "@/lib/adminAuth";
+import { slugify } from "@/lib/filterUtils";
 import type {
   ActionResult,
   AdminProduct,
@@ -230,6 +231,20 @@ async function createOneProduct(
   );
   const productId = created._id;
   if (!productId) throw new Error("Tạo sản phẩm thất bại (thiếu id)");
+
+  // Normalize Wix's auto-generated (Vietnamese, diacritic) slug to ASCII so the
+  // product detail page can use the fast .eq(slug) lookup. Wix already ensured
+  // uniqueness (e.g. a trailing "-2"), and slugify preserves that suffix.
+  const asciiSlug = slugify(created.slug ?? "");
+  if (asciiSlug && created.slug !== asciiSlug && created.revision != null) {
+    await client.productsV3.updateProduct(
+      productId,
+      // Boundary cast: slug+revision -> Wix UpdateProduct param.
+      { slug: asciiSlug, revision: created.revision } as Parameters<
+        typeof client.productsV3.updateProduct
+      >[1]
+    );
+  }
 
   if (input.categoryIds.length) {
     await assignCategories(client, productId, input.categoryIds, []);
