@@ -2,40 +2,48 @@ import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
 import Price from "@/components/ui/Price";
 import { wixClientServer } from "@/lib/wixClientServer";
-import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
+import { applyFlashSaleOverlay, getActiveDiscountMap } from "@/lib/flashSaleOverlay";
 import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 
 export const runtime = "edge";
 
-export async function generateStaticParams() {
-  const wixClient = await wixClientServer();
+type WixClient = Awaited<ReturnType<typeof wixClientServer>>;
 
-  // Fetch all products to generate static pages
-  const products = await wixClient.products
-    .queryProducts()
-    .limit(100) // Adjust nếu có > 100 products
-    .find();
-
-  // Return array of all product slugs
-  return products.items.map((product) => ({
-    slug: product.slug || "",
-  }));
+/**
+ * Look up a single product by slug. Wix's `.eq("slug", …)` crashes on
+ * non-ASCII (Vietnamese) slugs, so ASCII slugs take the fast single-item
+ * query (~400ms) while non-ASCII slugs fall back to listing + JS filter.
+ */
+async function findProductBySlug(client: WixClient, slug: string) {
+  if (/^[\x00-\x7F]*$/.test(slug)) {
+    try {
+      const res = await client.products
+        .queryProducts()
+        .eq("slug", slug)
+        .limit(1)
+        .find();
+      if (res.items[0]) return res.items[0];
+    } catch {
+      // Fall back to the list-and-filter path below.
+    }
+  }
+  const all = await client.products.queryProducts().limit(100).find();
+  return all.items.find((p) => p.slug === slug) ?? null;
 }
 
 const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const wixClient = await wixClientServer();
-
   const slug = decodeURIComponent(params.slug);
 
-  // Wix SDK has issues with Vietnamese characters in .eq() queries,
-  // so we fetch products and filter manually
-  const allProducts = await wixClient.products
-    .queryProducts()
-    .limit(100)
-    .find();
-
-  const product = allProducts.items.find((p) => p.slug === slug);
+  // Fetch the product and warm the flash-sale discount map in parallel — the
+  // map doesn't depend on the product, so overlapping the two Wix round-trips
+  // shaves sequential latency. getActiveDiscountMap is request-cached, so
+  // applyFlashSaleOverlay below reuses this result without a second fetch.
+  const [product] = await Promise.all([
+    findProductBySlug(wixClient, slug),
+    getActiveDiscountMap(),
+  ]);
 
   if (!product) {
     return notFound();
