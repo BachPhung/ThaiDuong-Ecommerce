@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
+import NextTopLoader from "nextjs-toploader";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,6 +33,9 @@ export default function RootLayout({
   return (
     <html lang="vi-VN">
       <body className={`${inter.variable} ${playfair.variable} font-sans`}>
+        {/* Top progress bar on every route change (client-side; works on the
+            Cloudflare edge where loading.tsx doesn't stream). Colour = accent.gold. */}
+        <NextTopLoader color="#c4a962" height={3} showSpinner={false} shadow="0 0 8px #c4a962" />
         {children}
       </body>
     </html>
