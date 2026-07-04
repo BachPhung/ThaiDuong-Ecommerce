@@ -1,6 +1,7 @@
 import ProductsClient from "@/components/admin/ProductsClient";
 import { listCategoriesAction, listProductsAction } from "@/app/admin/actions";
 
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {

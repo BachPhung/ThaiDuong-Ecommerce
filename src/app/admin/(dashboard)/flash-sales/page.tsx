@@ -2,6 +2,7 @@ import FlashSalesClient from "@/components/admin/FlashSalesClient";
 import { listCategoriesAction, listProductsAction } from "@/app/admin/actions";
 import { listFlashSalesAction } from "@/app/admin/flash-sales/actions";
 
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export default async function AdminFlashSalesPage() {
