@@ -28,19 +28,28 @@ const Footer = () => {
             </div>
           </Link>
           <p className="mt-1">{STORE_ADDRESS}</p>
-          <span className="font-semibold text-white">
+          <a
+            href="mailto:thaiduong.ltd.co@gmail.com"
+            className="font-semibold text-white hover:text-accent-gold transition-colors"
+          >
             thaiduong.ltd.co@gmail.com
-          </span>
-          <span className="font-semibold text-white">
+          </a>
+          <a
+            href="tel:+84964662298"
+            className="font-semibold text-white hover:text-accent-gold transition-colors"
+          >
             0964 66 22 98 (Mr. Dương)
-          </span>
-          <span className="font-semibold text-white">
+          </a>
+          <a
+            href="tel:+84974498568"
+            className="font-semibold text-white hover:text-accent-gold transition-colors"
+          >
             0974 498 568 (Mrs. Xuyến)
-          </span>
+          </a>
         </div>
         {/* DỊCH VỤ */}
         <div className="md:col-span-2 flex flex-col">
-          <h2 className="font-medium text-base text-white">DỊCH VỤ</h2>
+          <h3 className="font-medium text-base text-white">DỊCH VỤ</h3>
           <div className="mt-4 flex flex-col gap-3">
             <Link href="" className="hover:text-white transition-colors">
               Về Chúng Tôi
@@ -49,9 +58,9 @@ const Footer = () => {
         </div>
         {/* HƯỚNG DẪN MUA HÀNG */}
         <div className="md:col-span-3 flex flex-col">
-          <h2 className="font-medium text-base text-white">
+          <h3 className="font-medium text-base text-white">
             HƯỚNG DẪN MUA HÀNG
-          </h2>
+          </h3>
           <div className="mt-4 flex flex-col gap-3">
             <Link href="" className="hover:text-white transition-colors">
               Chính sách giao nhận hàng
@@ -69,7 +78,7 @@ const Footer = () => {
         </div>
         {/* CỬA HÀNG - MAP */}
         <div className="md:col-span-3 flex flex-col">
-          <h2 className="font-medium text-base text-white">CỬA HÀNG</h2>
+          <h3 className="font-medium text-base text-white">CỬA HÀNG</h3>
           <StoreMap query={STORE_MAP_QUERY} className="mt-4 h-[200px]" />
         </div>
       </div>

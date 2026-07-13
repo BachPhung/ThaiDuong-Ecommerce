@@ -1,12 +1,9 @@
 import { MetadataRoute } from "next";
+import { BASE_URL } from "@/lib/siteConfig";
 
 export const runtime = "edge";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = (
-    process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-  ).replace(/\/+$/, "");
-
   return {
     rules: [
       {
@@ -15,6 +12,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin"],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${BASE_URL}/sitemap.xml`,
   };
 }

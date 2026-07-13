@@ -1,10 +1,14 @@
 import { MetadataRoute } from "next";
 import { wixClientServer } from "@/lib/wixClientServer";
+import { BASE_URL, absoluteUrl } from "@/lib/siteConfig";
 import { categories as categoriesModule } from "@wix/categories";
 
 export const runtime = "edge";
 
 const MAX_LIMIT = 100;
+
+/** This category is byte-for-byte the same page as /list — exclude it. */
+const DEFAULT_CATEGORY_SLUG = "tat-ca-san-pham";
 
 async function getAllProducts() {
   const wixClient = await wixClientServer();
@@ -34,46 +38,33 @@ async function getAllCategories() {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = (
-    process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-  ).replace(/\/+$/, "");
-
   const [products, categories] = await Promise.all([
     getAllProducts(),
     getAllCategories(),
   ]);
 
   const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/list`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
+    { url: BASE_URL, changeFrequency: "daily", priority: 1 },
+    { url: `${BASE_URL}/list`, changeFrequency: "daily", priority: 0.8 },
   ];
 
+  // absoluteUrl percent-encodes Vietnamese diacritics in category slugs
+  // (raw UTF-8 in <loc> violates the sitemap protocol).
   const categoryPages: MetadataRoute.Sitemap = categories
-    .filter((cat) => cat.slug)
+    .filter((cat) => cat.slug && cat.slug !== DEFAULT_CATEGORY_SLUG)
     .map((cat) => ({
-      url: `${baseUrl}/list?category=${cat.slug}`,
-      lastModified: new Date(),
+      url: absoluteUrl(`/list?category=${cat.slug}`),
       changeFrequency: "weekly",
       priority: 0.7,
     }));
 
   const productPages: MetadataRoute.Sitemap = products
-    .filter((product) => product.slug)
+    .filter((product) => product.slug && product.visible !== false)
     .map((product) => ({
-      url: `${baseUrl}/${encodeURIComponent(product.slug!)}`,
-      lastModified: product.lastUpdated
-        ? new Date(product.lastUpdated)
-        : new Date(),
+      url: `${BASE_URL}/${encodeURIComponent(product.slug!)}`,
+      ...(product.lastUpdated
+        ? { lastModified: new Date(product.lastUpdated) }
+        : {}),
       changeFrequency: "weekly",
       priority: 0.6,
     }));

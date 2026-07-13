@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { absoluteUrl } from "@/lib/siteConfig";
 
 export type Crumb = { label: string; href?: string };
 
@@ -22,7 +23,8 @@ const Breadcrumb = ({
       "@type": "ListItem",
       position: i + 1,
       name: it.label,
-      ...(it.href ? { item: it.href } : {}),
+      // Google requires absolute URLs in `item`; visible links stay relative.
+      ...(it.href ? { item: absoluteUrl(it.href) } : {}),
     })),
   };
 

@@ -9,17 +9,46 @@ import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
 import { buildCategoryPath, pickProductCategoryId } from "@/lib/categoryPath";
+import { BASE_URL } from "@/lib/siteConfig";
 
 export const runtime = "edge";
-
-const BASE_URL = (
-  process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"
-).replace(/\/+$/, "");
 
 /** Strip HTML to plain text and cap the length (for meta descriptions). */
 function toPlainText(html: string, max = 160): string {
   const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+const VND_FORMAT = new Intl.NumberFormat("vi-VN");
+
+/**
+ * Wix descriptions are often unformatted spec dumps that read badly in search
+ * snippets, so the meta description is composed from clean product facts.
+ */
+function buildMetaDescription(
+  name: string,
+  brand: string | undefined,
+  price: number | undefined
+): string {
+  const parts = [
+    name,
+    brand ? `thương hiệu ${brand}` : null,
+    price ? `giá ${VND_FORMAT.format(price)}₫` : null,
+  ].filter(Boolean);
+  return `${parts.join(", ")}. Xem mẫu thực tế tại cửa hàng Thái Dương, Quốc Oai, Hà Nội — tư vấn miễn phí.`;
+}
+
+/**
+ * 1200x630 social-preview variant served by the Wix image CDN.
+ * Works whether or not the source URL already has a `/v1/…` transform
+ * segment: the split keeps everything before it (or the whole URL), and the
+ * trailing path segment doubles as the CDN's required display filename.
+ */
+function toOgImage(src: string): string {
+  if (!src.includes("static.wixstatic.com/media/")) return src;
+  const base = src.split("/v1/")[0];
+  const fileName = base.slice(base.lastIndexOf("/") + 1);
+  return `${base}/v1/fit/w_1200,h_630,q_80,enc_auto/${fileName}`;
 }
 
 type WixClient = Awaited<ReturnType<typeof wixClientServer>>;
@@ -65,21 +94,29 @@ export async function generateMetadata({
   if (!product) return {};
 
   const url = `${BASE_URL}/${slug}`;
-  const description =
-    toPlainText(product.description || "") ||
-    `${product.name} — sản phẩm chính hãng tại Thái Dương VLXD.`;
+  const price =
+    product.price?.discountedPrice ?? product.price?.price ?? undefined;
+  const description = buildMetaDescription(
+    product.name || "Sản phẩm",
+    product.brand || undefined,
+    price
+  );
   const image = product.media?.mainMedia?.image?.url;
 
   return {
-    title: `${product.name} — Thái Dương`,
+    title: product.name || "Sản phẩm",
     description,
     alternates: { canonical: url },
     openGraph: {
+      type: "website",
+      locale: "vi_VN",
+      siteName: "Thái Dương",
       title: product.name || undefined,
       description,
       url,
-      type: "website",
-      images: image ? [{ url: image }] : undefined,
+      images: image
+        ? [{ url: toOgImage(image), width: 1200, height: 630 }]
+        : undefined,
     },
   };
 }
@@ -129,10 +166,17 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const images = (product.media?.items ?? [])
     .map((item) => item.image?.url)
     .filter((u): u is string => Boolean(u));
+  // In-store-only business: available stock maps to InStoreOnly, not InStock.
+  const availability =
+    product.stock?.inventoryStatus === "OUT_OF_STOCK"
+      ? "https://schema.org/OutOfStock"
+      : "https://schema.org/InStoreOnly";
+  const sku = product.sku || product.variants?.[0]?.variant?.sku || undefined;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
+    ...(sku ? { sku } : {}),
     ...(images.length ? { image: images } : {}),
     ...(product.description
       ? { description: toPlainText(product.description, 5000) }
@@ -144,8 +188,13 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
             "@type": "Offer",
             priceCurrency: "VND",
             price: String(displayPrice),
-            availability: "https://schema.org/InStock",
+            availability,
             url: `${BASE_URL}/${slug}`,
+            seller: {
+              "@type": "Organization",
+              "@id": `${BASE_URL}/#store`,
+              name: "Thái Dương",
+            },
           },
         }
       : {}),

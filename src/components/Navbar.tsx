@@ -37,10 +37,14 @@ const Navbar = () => {
               THÁI DƯƠNG
             </span>
           </Link>
-          <div className="flex items-center gap-2 text-primary">
+          <a
+            href="tel:+84964662298"
+            className="flex items-center gap-2 text-primary"
+            aria-label="Gọi hotline 0964 66 22 98"
+          >
             <FaPhoneAlt className="text-sm" />
             <span className="text-sm font-medium">0964662298</span>
-          </div>
+          </a>
           <Menu />
         </div>
       </div>
@@ -99,7 +103,7 @@ const Navbar = () => {
                 </div>
 
                 {/* Hotline */}
-                <div className="flex items-center gap-3">
+                <a href="tel:+84964662298" className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full border-2 border-primary flex items-center justify-center">
                     <FaPhoneAlt className="text-primary" />
                   </div>
@@ -111,7 +115,7 @@ const Navbar = () => {
                       0964 66 22 98
                     </div>
                   </div>
-                </div>
+                </a>
               </div>
             </div>
           </div>

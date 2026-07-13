@@ -1,7 +1,12 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 
+/**
+ * Pagination rendered as real links (crawlable + middle-click friendly);
+ * disabled states render as inert spans.
+ */
 const Pagination = ({
   currentPage,
   totalPages,
@@ -11,12 +16,11 @@ const Pagination = ({
 }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { replace } = useRouter();
 
-  const createPageUrl = (pageNumber: number) => {
+  const pageHref = (pageNumber: number) => {
     const params = new URLSearchParams(searchParams);
     params.set("page", pageNumber.toString());
-    replace(`${pathname}?${params.toString()}`);
+    return `${pathname}?${params.toString()}`;
   };
 
   const getPageNumbers = () => {
@@ -58,15 +62,22 @@ const Pagination = ({
   const hasPrev = currentPage > 0;
   const hasNext = currentPage < totalPages - 1;
 
+  const navClass =
+    "px-3 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100";
+  const disabledClass =
+    "px-3 py-2 text-sm rounded-md border border-gray-300 opacity-50 cursor-not-allowed";
+
   return (
     <div className="mt-12 flex flex-wrap justify-center items-center gap-2 w-full">
-      <button
-        className="px-3 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        disabled={!hasPrev}
-        onClick={() => createPageUrl(currentPage - 1)}
-      >
-        ← Trước
-      </button>
+      {hasPrev ? (
+        <Link href={pageHref(currentPage - 1)} replace className={navClass}>
+          ← Trước
+        </Link>
+      ) : (
+        <span aria-disabled className={disabledClass}>
+          ← Trước
+        </span>
+      )}
 
       <div className="flex items-center gap-1">
         {pageNumbers.map((page, index) =>
@@ -75,38 +86,43 @@ const Pagination = ({
               ...
             </span>
           ) : (
-            <button
+            <Link
               key={page}
-              onClick={() => createPageUrl(page as number)}
-              className={`min-w-[40px] px-3 py-2 text-sm rounded-md border transition-colors ${
+              href={pageHref(page as number)}
+              replace
+              aria-current={currentPage === page ? "page" : undefined}
+              className={`min-w-[40px] px-3 py-2 text-sm text-center rounded-md border transition-colors ${
                 currentPage === page
                   ? "bg-primary text-white border-primary"
                   : "border-gray-300 hover:bg-gray-100"
               }`}
             >
               {(page as number) + 1}
-            </button>
+            </Link>
           )
         )}
       </div>
 
-      <button
-        className="px-3 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        disabled={!hasNext}
-        onClick={() => createPageUrl(currentPage + 1)}
-      >
-        Sau →
-      </button>
-
-      {totalPages > 1 && (
-        <button
-          className="px-3 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={currentPage === totalPages - 1}
-          onClick={() => createPageUrl(totalPages - 1)}
-        >
-          Cuối trang
-        </button>
+      {hasNext ? (
+        <Link href={pageHref(currentPage + 1)} replace className={navClass}>
+          Sau →
+        </Link>
+      ) : (
+        <span aria-disabled className={disabledClass}>
+          Sau →
+        </span>
       )}
+
+      {totalPages > 1 &&
+        (currentPage === totalPages - 1 ? (
+          <span aria-disabled className={disabledClass}>
+            Cuối trang
+          </span>
+        ) : (
+          <Link href={pageHref(totalPages - 1)} replace className={navClass}>
+            Cuối trang
+          </Link>
+        ))}
     </div>
   );
 };
