@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { MouseEvent, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { IoAddOutline, IoLayersOutline, IoSearchOutline } from "react-icons/io5";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
-import { Input } from "@/components/ui/Field";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { Checkbox, Input } from "@/components/ui/Field";
 import Price from "@/components/ui/Price";
 import { useToast } from "@/components/ui/Toast";
 import ProductDrawerForm from "@/components/admin/ProductDrawerForm";
 import BulkAddGrid from "@/components/admin/BulkAddGrid";
+import BulkEditDrawer from "@/components/admin/BulkEditDrawer";
+import SelectionBar from "@/components/admin/SelectionBar";
 import {
+  bulkDeleteProductsAction,
   deleteProductAction,
   listProductsAction,
 } from "@/app/admin/actions";
@@ -26,8 +30,15 @@ const ProductsClient = ({
   const [search, setSearch] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [editing, setEditing] = useState<AdminProduct | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // Shift-click anchor tracked by product id so a changed search filter
+  // can't silently move the anchor onto a different row.
+  const lastToggledIdRef = useRef<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const toast = useToast();
 
@@ -36,10 +47,25 @@ const ProductsClient = ({
     return (id: string) => map.get(id) ?? id;
   }, [categories]);
 
+  const productName = useMemo(() => {
+    const map = new Map(products.map((p) => [p.id, p.name]));
+    return (id: string) => map.get(id) ?? id;
+  }, [products]);
+
   const refresh = () =>
     startTransition(async () => {
       const res = await listProductsAction();
-      if (res.success) setProducts(res.data);
+      if (res.success) {
+        setProducts(res.data);
+        setSelected(
+          (prev) =>
+            new Set(
+              Array.from(prev).filter((id) =>
+                res.data.some((p) => p.id === id)
+              )
+            )
+        );
+      }
     });
 
   const filtered = search.trim()
@@ -47,6 +73,57 @@ const ProductsClient = ({
         p.name.toLowerCase().includes(search.trim().toLowerCase())
       )
     : products;
+
+  const selectedInFiltered = filtered.filter((p) => selected.has(p.id)).length;
+  const allFilteredSelected =
+    filtered.length > 0 && selectedInFiltered === filtered.length;
+  const outsideFilterCount = selected.size - selectedInFiltered;
+  const anyOverlayOpen =
+    drawerOpen || bulkOpen || bulkEditOpen || bulkConfirmOpen;
+
+  // Esc clears the selection when no drawer/dialog is open.
+  useEffect(() => {
+    if (selected.size === 0 || anyOverlayOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelected(new Set());
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selected.size, anyOverlayOpen]);
+
+  const setIdsSelected = (ids: string[], on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+
+  const onRowCheckboxClick = (e: MouseEvent<HTMLInputElement>, index: number) => {
+    const id = filtered[index].id;
+    const on = !selected.has(id);
+    const anchorIndex = lastToggledIdRef.current
+      ? filtered.findIndex((p) => p.id === lastToggledIdRef.current)
+      : -1;
+    if (e.shiftKey && anchorIndex !== -1) {
+      const [from, to] =
+        anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex];
+      setIdsSelected(
+        filtered.slice(from, to + 1).map((p) => p.id),
+        on
+      );
+    } else {
+      setIdsSelected([id], on);
+    }
+    lastToggledIdRef.current = id;
+  };
+
+  const toggleAllFiltered = () => {
+    setIdsSelected(
+      filtered.map((p) => p.id),
+      !allFilteredSelected
+    );
+    lastToggledIdRef.current = null;
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -63,13 +140,45 @@ const ProductsClient = ({
     if (res.success) {
       toast({ type: "success", message: "Đã xoá sản phẩm" });
       setProducts((p) => p.filter((x) => x.id !== id));
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     } else {
       toast({ type: "error", message: res.error });
     }
   };
 
+  const doBulkDelete = async () => {
+    const ids = Array.from(selected);
+    setBulkDeleting(true);
+    const res = await bulkDeleteProductsAction(ids);
+    setBulkDeleting(false);
+    setBulkConfirmOpen(false);
+
+    if (!res.success) {
+      toast({ type: "error", message: res.error });
+      return;
+    }
+    const { total, succeeded, failures } = res.data;
+    const failedIds = new Set(failures.map((f) => f.id));
+    setProducts((prev) =>
+      prev.filter((p) => !selected.has(p.id) || failedIds.has(p.id))
+    );
+    setSelected(failedIds);
+    toast(
+      failures.length === 0
+        ? { type: "success", message: `Đã xoá ${total} sản phẩm` }
+        : {
+            type: "error",
+            message: `Đã xoá ${succeeded}/${total} sản phẩm — mục lỗi vẫn được chọn`,
+          }
+    );
+  };
+
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className={`mx-auto max-w-6xl ${selected.size > 0 ? "pb-24" : ""}`}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl text-gray-900">Sản phẩm</h1>
@@ -99,6 +208,15 @@ const ProductsClient = ({
           <table className="w-full text-sm">
             <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-gray-500">
               <tr>
+                <th className="w-10 px-4 py-3">
+                  <Checkbox
+                    aria-label="Chọn tất cả sản phẩm đang hiển thị"
+                    checked={allFilteredSelected}
+                    indeterminate={selectedInFiltered > 0 && !allFilteredSelected}
+                    disabled={filtered.length === 0}
+                    onChange={toggleAllFiltered}
+                  />
+                </th>
                 <th className="px-4 py-3 font-medium">Ảnh</th>
                 <th className="px-4 py-3 font-medium">Tên</th>
                 <th className="px-4 py-3 font-medium">Giá</th>
@@ -110,13 +228,28 @@ const ProductsClient = ({
             <tbody className="divide-y divide-stone-100">
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-gray-400">
+                  <td colSpan={7} className="px-4 py-10 text-center text-gray-400">
                     Không có sản phẩm
                   </td>
                 </tr>
               )}
-              {filtered.map((p) => (
-                <tr key={p.id} className="hover:bg-stone-50/60">
+              {filtered.map((p, index) => (
+                <tr
+                  key={p.id}
+                  className={
+                    selected.has(p.id)
+                      ? "bg-primary/5 hover:bg-primary/10"
+                      : "hover:bg-stone-50/60"
+                  }
+                >
+                  <td className="px-4 py-3">
+                    <Checkbox
+                      aria-label={`Chọn ${p.name}`}
+                      checked={selected.has(p.id)}
+                      onClick={(e) => onRowCheckboxClick(e, index)}
+                      readOnly
+                    />
+                  </td>
                   <td className="px-4 py-3">
                     <div className="h-12 w-12 overflow-hidden rounded-md border border-stone-200 bg-stone-50">
                       {p.imageUrl && (
@@ -201,6 +334,51 @@ const ProductsClient = ({
           </div>
         )}
       </div>
+
+      <SelectionBar
+        count={selected.size}
+        outsideFilterCount={outsideFilterCount}
+        disabled={isPending || bulkDeleting}
+        onClear={() => setSelected(new Set())}
+        onEdit={() => setBulkEditOpen(true)}
+        onDelete={() => setBulkConfirmOpen(true)}
+      />
+
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        title={`Xoá ${selected.size} sản phẩm?`}
+        description={
+          <>
+            <p>
+              Hành động này không thể hoàn tác. {selected.size} sản phẩm sẽ bị
+              xoá vĩnh viễn khỏi website.
+            </p>
+            {selected.size > 100 && (
+              <p className="mt-2">
+                Trên 100 sản phẩm — hệ thống sẽ xử lý thành nhiều đợt, vui lòng
+                đợi lâu hơn một chút.
+              </p>
+            )}
+          </>
+        }
+        confirmLabel={`Xoá ${selected.size} sản phẩm`}
+        busyLabel="Đang xoá…"
+        busy={bulkDeleting}
+        onConfirm={doBulkDelete}
+        onClose={() => setBulkConfirmOpen(false)}
+      />
+
+      <BulkEditDrawer
+        open={bulkEditOpen}
+        onClose={() => setBulkEditOpen(false)}
+        ids={Array.from(selected)}
+        categories={categories}
+        nameOf={productName}
+        onApplied={(summary) => {
+          setSelected(new Set(summary.failures.map((f) => f.id)));
+          refresh();
+        }}
+      />
 
       <ProductDrawerForm
         open={drawerOpen}

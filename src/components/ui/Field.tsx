@@ -1,8 +1,12 @@
+"use client";
+
 import {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
+  useEffect,
+  useRef,
 } from "react";
 
 const base =
@@ -28,18 +32,37 @@ export const Select = ({
 
 export const Checkbox = ({
   label,
+  indeterminate = false,
   className = "",
   ...p
-}: InputHTMLAttributes<HTMLInputElement> & { label: string }) => (
-  <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label?: string;
+  indeterminate?: boolean;
+}) => {
+  const ref = useRef<HTMLInputElement>(null);
+
+  // Indeterminate is only settable through the DOM, not as an attribute.
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+
+  const input = (
     <input
+      ref={ref}
       type="checkbox"
-      className={`h-4 w-4 rounded border-stone-300 text-primary focus:ring-primary ${className}`}
+      className={`h-4 w-4 cursor-pointer rounded border-stone-300 text-primary focus:ring-primary ${className}`}
       {...p}
     />
-    {label}
-  </label>
-);
+  );
+
+  if (!label) return input;
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+      {input}
+      {label}
+    </label>
+  );
+};
 
 export const Field = ({
   label,

@@ -5,7 +5,9 @@ import Drawer from "@/components/ui/Drawer";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/Field";
-import ImageUploader from "@/components/ui/ImageUploader";
+import ProductImagesField, {
+  imageKey,
+} from "@/components/admin/ProductImagesField";
 import CategoryMultiSelect from "@/components/admin/CategoryMultiSelect";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -30,7 +32,31 @@ const emptyForm = {
   description: "",
   visible: true,
   imageUrls: [] as string[],
+  removedImageKeys: [] as string[],
   categoryIds: [] as string[],
+};
+
+/**
+ * The form stores the base price; an active discount (price vs discountedPrice)
+ * is loaded as an equivalent AMOUNT discount so saving doesn't silently drop it.
+ */
+const formFromProduct = (product: AdminProduct): typeof emptyForm => {
+  const hasDiscount =
+    product.price != null && product.discountedPrice != null;
+  return {
+    ...emptyForm,
+    name: product.name,
+    price: product.price != null ? String(product.price) : "",
+    discountType: hasDiscount ? "AMOUNT" : "",
+    discountValue: hasDiscount
+      ? String((product.price ?? 0) - (product.discountedPrice ?? 0))
+      : "",
+    sku: product.sku,
+    brand: product.brand,
+    description: product.description,
+    visible: product.visible,
+    categoryIds: product.categoryIds,
+  };
 };
 
 const ProductDrawerForm = ({
@@ -48,29 +74,27 @@ const ProductDrawerForm = ({
 }) => {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const toast = useToast();
   const isEdit = Boolean(product);
+  const existingImages = product?.images ?? [];
 
   useEffect(() => {
     if (!open) return;
-    setForm(
-      product
-        ? {
-            ...emptyForm,
-            name: product.name,
-            price: product.price != null ? String(product.price) : "",
-            sku: product.sku,
-            brand: product.brand,
-            description: product.description,
-            visible: product.visible,
-            categoryIds: product.categoryIds,
-          }
-        : emptyForm
-    );
+    setForm(product ? formFromProduct(product) : emptyForm);
+    setUploading(false);
   }, [open, product]);
 
   const set = <K extends keyof typeof form>(key: K, val: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: val }));
+
+  const toggleRemovedImage = (key: string) =>
+    set(
+      "removedImageKeys",
+      form.removedImageKeys.includes(key)
+        ? form.removedImageKeys.filter((k) => k !== key)
+        : [...form.removedImageKeys, key]
+    );
 
   const submit = async () => {
     const price = Number(form.price);
@@ -93,6 +117,13 @@ const ProductDrawerForm = ({
       description: form.description.trim(),
       visible: form.visible,
       imageUrls: form.imageUrls,
+      ...(isEdit
+        ? {
+            keepMedia: existingImages.filter(
+              (img) => !form.removedImageKeys.includes(imageKey(img))
+            ),
+          }
+        : {}),
       categoryIds: form.categoryIds,
     };
 
@@ -125,7 +156,7 @@ const ProductDrawerForm = ({
           <Button variant="ghost" onClick={onClose} disabled={saving}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={saving}>
+          <Button onClick={submit} disabled={saving || uploading}>
             {saving && <Spinner />}
             {isEdit ? "Lưu thay đổi" : "Tạo sản phẩm"}
           </Button>
@@ -210,11 +241,16 @@ const ProductDrawerForm = ({
         </Field>
 
         <Field
-          label={isEdit ? "Thêm ảnh (ảnh mới sẽ được thêm)" : "Ảnh sản phẩm"}
+          label="Ảnh sản phẩm"
+          hint="Ảnh đầu tiên là ảnh bìa hiển thị trên website."
         >
-          <ImageUploader
-            value={form.imageUrls}
-            onChange={(urls) => set("imageUrls", urls)}
+          <ProductImagesField
+            existingImages={existingImages}
+            removedKeys={form.removedImageKeys}
+            newUrls={form.imageUrls}
+            onToggleRemoved={toggleRemovedImage}
+            onNewUrlsChange={(urls) => set("imageUrls", urls)}
+            onUploadingChange={setUploading}
           />
         </Field>
 

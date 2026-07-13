@@ -13,6 +13,12 @@ export type ProductOption = {
   name: string;
 };
 
+export type ProductImage = {
+  /** Wix media item id (null when the item only has a URL). */
+  id: string | null;
+  url: string;
+};
+
 export type AdminProduct = {
   id: string;
   name: string;
@@ -24,6 +30,8 @@ export type AdminProduct = {
   description: string;
   visible: boolean;
   imageUrl: string | null;
+  /** All media items, in display order (first = main image). */
+  images: ProductImage[];
   categoryIds: string[];
 };
 
@@ -37,7 +45,31 @@ export type ProductFormInput = {
   description?: string;
   visible: boolean;
   imageUrls: string[];
+  /**
+   * Update only: existing media items to keep. Items the admin removed in the
+   * form are simply absent. Omit entirely to keep all existing media.
+   */
+  keepMedia?: ProductImage[];
   categoryIds: string[];
+};
+
+export type BulkEditInput = {
+  visible?: boolean;
+  addCategoryIds?: string[];
+  removeCategoryIds?: string[];
+  /** type NONE clears any existing discount (value is ignored). */
+  discount?: { type: "AMOUNT" | "PERCENT" | "NONE"; value: number };
+};
+
+export type BulkActionFailure = {
+  id: string;
+  error: string;
+};
+
+export type BulkActionSummary = {
+  total: number;
+  succeeded: number;
+  failures: BulkActionFailure[];
 };
 
 export type BulkRowResult = {

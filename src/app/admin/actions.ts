@@ -11,9 +11,13 @@ import { slugify } from "@/lib/filterUtils";
 import type {
   ActionResult,
   AdminProduct,
+  BulkActionFailure,
+  BulkActionSummary,
+  BulkEditInput,
   BulkRowResult,
   CategoryOption,
   ProductFormInput,
+  ProductImage,
 } from "./types";
 
 const TREE_REFERENCE = { appNamespace: "@wix/stores" } as const;
@@ -37,6 +41,14 @@ function toStaticUrl(url: string): string {
   return url;
 }
 
+function mapProductImages(p: productsV3.V3Product): ProductImage[] {
+  return (p.media?.itemsInfo?.items ?? []).flatMap((item) => {
+    // V3 read: media item's resolved image is in `.image` (`.url` is write-only input).
+    const raw = item.image ?? item.url;
+    return raw ? [{ id: item._id ?? null, url: toStaticUrl(raw) }] : [];
+  });
+}
+
 function mapProduct(
   p: productsV3.V3Product,
   categoryIds: string[]
@@ -45,7 +57,6 @@ function mapProduct(
   // actualPriceRange = selling price, compareAtPriceRange = original ("was") price.
   const actual = p.actualPriceRange?.minValue?.amount;
   const compare = p.compareAtPriceRange?.minValue?.amount;
-  // V3 read: media item's resolved image is in `.image` (`.url` is write-only input).
   const mainMedia = p.media?.main ?? p.media?.itemsInfo?.items?.[0];
   const rawImg = mainMedia?.image ?? mainMedia?.url;
   return {
@@ -59,6 +70,7 @@ function mapProduct(
     description: p.plainDescription ?? "",
     visible: p.visible ?? true,
     imageUrl: rawImg ? toStaticUrl(rawImg) : null,
+    images: mapProductImages(p),
     categoryIds,
   };
 }
@@ -73,20 +85,49 @@ const productSchema = z.object({
   description: z.string().max(8000).optional(),
   visible: z.boolean(),
   imageUrls: z.array(z.string().url("URL ảnh không hợp lệ")).default([]),
+  keepMedia: z
+    .array(z.object({ id: z.string().min(1).nullable(), url: z.string().min(1) }))
+    .optional(),
   categoryIds: z.array(z.string().min(1)).default([]),
 });
 
+const bulkIdsSchema = z
+  .array(z.string().min(1))
+  .min(1, "Chưa chọn sản phẩm nào")
+  .max(200, "Tối đa 200 sản phẩm mỗi lần");
+
+const bulkEditSchema = z
+  .object({
+    visible: z.boolean().optional(),
+    addCategoryIds: z.array(z.string().min(1)).optional(),
+    removeCategoryIds: z.array(z.string().min(1)).optional(),
+    discount: z
+      .object({
+        type: z.enum(["AMOUNT", "PERCENT", "NONE"]),
+        value: z.number().nonnegative("Giá trị giảm không hợp lệ"),
+      })
+      .optional(),
+  })
+  .refine(
+    (p) =>
+      p.visible !== undefined ||
+      p.addCategoryIds?.length ||
+      p.removeCategoryIds?.length ||
+      p.discount,
+    { message: "Chưa chọn thay đổi nào để áp dụng" }
+  );
+
 /** Selling price + optional original ("was") price derived from discount. */
-function computePrices(input: ProductFormInput): {
-  actual: number;
-  compareAt: number | null;
-} {
-  const price = input.price;
-  if (input.discountType && input.discountValue && input.discountValue > 0) {
+function computePrices(
+  price: number,
+  discountType?: "AMOUNT" | "PERCENT" | "",
+  discountValue?: number
+): { actual: number; compareAt: number | null } {
+  if (discountType && discountValue && discountValue > 0) {
     const actual =
-      input.discountType === "PERCENT"
-        ? Math.max(0, Math.round(price * (1 - input.discountValue / 100)))
-        : Math.max(0, price - input.discountValue);
+      discountType === "PERCENT"
+        ? Math.max(0, Math.round(price * (1 - discountValue / 100)))
+        : Math.max(0, price - discountValue);
     return { actual, compareAt: price };
   }
   return { actual: price, compareAt: null };
@@ -98,7 +139,11 @@ function computePrices(input: ProductFormInput): {
  * Wix's stricter generated create/update param type.
  */
 function buildV3Core(input: ProductFormInput): productsV3.V3Product {
-  const { actual, compareAt } = computePrices(input);
+  const { actual, compareAt } = computePrices(
+    input.price,
+    input.discountType,
+    input.discountValue
+  );
   const payload: productsV3.V3Product = {
     name: input.name,
     productType: "PHYSICAL",
@@ -280,8 +325,20 @@ export async function updateProductAction(
       fields: ["MEDIA_ITEMS_INFO", "DIRECT_CATEGORIES_INFO"],
     });
     const core = buildV3Core(parsed);
-    // Append new image URLs to existing media (V3 sets media inline).
-    if (parsed.imageUrls.length) {
+    // Media (V3 sets the full gallery inline). When the form sends keepMedia,
+    // kept existing items + new uploads become the entire gallery — items the
+    // admin removed are simply absent. Without keepMedia, append new URLs to
+    // the existing media (legacy behavior).
+    if (parsed.keepMedia) {
+      const kept = parsed.keepMedia.map((m) =>
+        m.id ? { _id: m.id } : { url: m.url }
+      );
+      core.media = {
+        itemsInfo: {
+          items: [...kept, ...parsed.imageUrls.map((url) => ({ url }))],
+        },
+      };
+    } else if (parsed.imageUrls.length) {
       const prevItems = (existing.media?.itemsInfo?.items ?? [])
         .map((it) => (it._id ? { _id: it._id } : it.url ? { url: it.url } : null))
         .filter((x): x is { _id: string } | { url: string } => x !== null);
@@ -356,6 +413,150 @@ export async function bulkCreateProductsAction(
 
     revalidateStorefront();
     return { success: true, data: results };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bulk actions (delete / edit selected products)
+// ---------------------------------------------------------------------------
+
+export async function bulkDeleteProductsAction(
+  ids: string[]
+): Promise<ActionResult<BulkActionSummary>> {
+  try {
+    await requireAdmin();
+    const parsedIds = bulkIdsSchema.parse(ids);
+    const client = wixClientAdmin();
+    const failures: BulkActionFailure[] = [];
+
+    const CHUNK = 100; // Wix bulkDeleteProducts caps at 100 ids per call.
+    for (let i = 0; i < parsedIds.length; i += CHUNK) {
+      const chunk = parsedIds.slice(i, i + CHUNK);
+      const res = await client.productsV3.bulkDeleteProducts(chunk);
+      for (const result of res.results ?? []) {
+        const meta = result.itemMetadata;
+        if (!meta || meta.success) continue;
+        const failedId =
+          meta.originalIndex != null ? chunk[meta.originalIndex] : undefined;
+        failures.push({
+          id: failedId ?? meta._id ?? "",
+          error: meta.error?.description ?? "Không xoá được sản phẩm",
+        });
+      }
+    }
+
+    revalidateStorefront();
+    return {
+      success: true,
+      data: {
+        total: parsedIds.length,
+        succeeded: parsedIds.length - failures.length,
+        failures,
+      },
+    };
+  } catch (e) {
+    return { success: false, error: (e as Error).message };
+  }
+}
+
+/** Apply one bulk-edit patch to a single product. Throws on failure. */
+async function editOneProduct(
+  client: ReturnType<typeof wixClientAdmin>,
+  id: string,
+  patch: BulkEditInput
+): Promise<void> {
+  if (patch.visible !== undefined || patch.discount) {
+    const existing = await client.productsV3.getProduct(id);
+    const payload: productsV3.V3Product = {};
+    if (patch.visible !== undefined) payload.visible = patch.visible;
+
+    if (patch.discount) {
+      const baseRaw =
+        existing.compareAtPriceRange?.minValue?.amount ??
+        existing.actualPriceRange?.minValue?.amount;
+      if (baseRaw == null) throw new Error("Sản phẩm chưa có giá");
+      const { actual, compareAt } = computePrices(
+        Number(baseRaw),
+        patch.discount.type === "NONE" ? "" : patch.discount.type,
+        patch.discount.value
+      );
+      const variant = existing.variantsInfo?.variants?.[0];
+      payload.variantsInfo = {
+        variants: [
+          {
+            choices: [],
+            visible: patch.visible ?? variant?.visible ?? existing.visible ?? true,
+            ...(variant?.sku ? { sku: variant.sku } : {}),
+            price: {
+              actualPrice: { amount: String(actual) },
+              ...(compareAt != null
+                ? { compareAtPrice: { amount: String(compareAt) } }
+                : {}),
+            },
+          },
+        ],
+      };
+    }
+
+    await client.productsV3.updateProduct(
+      id,
+      // Boundary cast: partial V3Product(+revision) -> Wix UpdateProduct param.
+      { ...payload, revision: existing.revision } as Parameters<
+        typeof client.productsV3.updateProduct
+      >[1]
+    );
+  }
+
+  if (patch.addCategoryIds?.length) {
+    await client.categories.bulkAddItemToCategories(itemRef(id), {
+      categoryIds: patch.addCategoryIds,
+      treeReference: TREE_REFERENCE,
+    });
+  }
+  if (patch.removeCategoryIds?.length) {
+    await client.categories.bulkRemoveItemFromCategories(itemRef(id), {
+      categoryIds: patch.removeCategoryIds,
+      treeReference: TREE_REFERENCE,
+    });
+  }
+}
+
+export async function bulkEditProductsAction(
+  ids: string[],
+  patch: BulkEditInput
+): Promise<ActionResult<BulkActionSummary>> {
+  try {
+    await requireAdmin();
+    const parsedIds = bulkIdsSchema.parse(ids);
+    const parsedPatch = bulkEditSchema.parse(patch);
+    const client = wixClientAdmin();
+    const failures: BulkActionFailure[] = [];
+
+    const CHUNK = 4;
+    for (let i = 0; i < parsedIds.length; i += CHUNK) {
+      const chunk = parsedIds.slice(i, i + CHUNK);
+      await Promise.all(
+        chunk.map(async (id) => {
+          try {
+            await editOneProduct(client, id, parsedPatch);
+          } catch (e) {
+            failures.push({ id, error: (e as Error).message });
+          }
+        })
+      );
+    }
+
+    revalidateStorefront();
+    return {
+      success: true,
+      data: {
+        total: parsedIds.length,
+        succeeded: parsedIds.length - failures.length,
+        failures,
+      },
+    };
   } catch (e) {
     return { success: false, error: (e as Error).message };
   }

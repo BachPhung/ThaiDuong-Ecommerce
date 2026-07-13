@@ -1,19 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { IoClose, IoCloudUploadOutline } from "react-icons/io5";
+import { IoCloudUploadOutline } from "react-icons/io5";
 import { uploadImageAction } from "@/app/admin/actions";
 import { Input } from "@/components/ui/Field";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 
-const ImageUploader = ({
-  value,
-  onChange,
+/** URL input + drag-drop upload zone. Emits added image URLs via onAdd. */
+const ImageUploadControls = ({
+  onAdd,
+  onUploadingChange,
 }: {
-  value: string[];
-  onChange: (urls: string[]) => void;
+  onAdd: (urls: string[]) => void;
+  onUploadingChange?: (uploading: boolean) => void;
 }) => {
   const [urlInput, setUrlInput] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -21,18 +22,21 @@ const ImageUploader = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
 
+  const setUploadingState = (value: boolean) => {
+    setUploading(value);
+    onUploadingChange?.(value);
+  };
+
   const addUrl = () => {
     const u = urlInput.trim();
     if (u) {
-      onChange([...value, u]);
+      onAdd([u]);
       setUrlInput("");
     }
   };
 
-  const removeAt = (i: number) => onChange(value.filter((_, idx) => idx !== i));
-
   const uploadFiles = async (files: FileList | File[]) => {
-    setUploading(true);
+    setUploadingState(true);
     const added: string[] = [];
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("image/")) continue;
@@ -42,8 +46,8 @@ const ImageUploader = ({
       if (res.success) added.push(res.data.url);
       else toast({ type: "error", message: `Upload lỗi: ${res.error}` });
     }
-    if (added.length) onChange([...value, ...added]);
-    setUploading(false);
+    if (added.length) onAdd(added);
+    setUploadingState(false);
   };
 
   return (
@@ -101,30 +105,8 @@ const ImageUploader = ({
           }}
         />
       </div>
-
-      {value.length > 0 && (
-        <div className="grid grid-cols-3 gap-2">
-          {value.map((url, i) => (
-            <div
-              key={`${url}-${i}`}
-              className="group relative aspect-square overflow-hidden rounded-md border border-stone-200 bg-stone-50"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={url} alt="" className="h-full w-full object-cover" />
-              <button
-                type="button"
-                onClick={() => removeAt(i)}
-                aria-label="Xoá ảnh"
-                className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
-              >
-                <IoClose />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 };
 
-export default ImageUploader;
+export default ImageUploadControls;
