@@ -22,7 +22,8 @@ interface CategoryItem {
 
 const navLinks = [
   { name: "TRANG CHỦ", href: "/" },
-  { name: "DỰ ÁN", href: "/du-an" },
+  { name: "GIỚI THIỆU", href: "/gioi-thieu" },
+  { name: "LIÊN HỆ", href: "/lien-he" },
 ];
 
 const Menu = () => {

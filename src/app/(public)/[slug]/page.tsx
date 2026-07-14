@@ -195,6 +195,16 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
               "@id": `${BASE_URL}/#store`,
               name: "Thái Dương",
             },
+            // Mirrors the published policy: unlimited-window in-store returns
+            // (see /chinh-sach/doi-tra).
+            hasMerchantReturnPolicy: {
+              "@type": "MerchantReturnPolicy",
+              applicableCountry: "VN",
+              returnPolicyCategory:
+                "https://schema.org/MerchantReturnUnlimitedWindow",
+              returnMethod: "https://schema.org/ReturnInStore",
+              returnFees: "https://schema.org/FreeReturn",
+            },
           },
         }
       : {}),

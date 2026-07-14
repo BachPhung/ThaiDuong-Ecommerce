@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { ToastProvider } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
-  title: "Quản trị — Thái Dương",
+  // absolute: opt out of the root layout's "%s — Thái Dương" template,
+  // which would otherwise double the suffix.
+  title: { absolute: "Quản trị — Thái Dương" },
   robots: { index: false, follow: false },
 };
 

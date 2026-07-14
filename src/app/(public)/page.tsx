@@ -5,6 +5,7 @@ import ProductList from "@/components/ProductList";
 import { Suspense } from "react";
 import Skeleton from "@/components/Skeleton";
 import { BASE_URL, absoluteUrl } from "@/lib/siteConfig";
+import { STORE } from "@/lib/storeInfo";
 
 export const runtime = "edge";
 
@@ -57,6 +58,7 @@ const storeJsonLd = {
   },
   openingHours: "Mo-Su 07:00-17:00",
   priceRange: "₫₫",
+  sameAs: [STORE.facebook],
 };
 
 const websiteJsonLd = {

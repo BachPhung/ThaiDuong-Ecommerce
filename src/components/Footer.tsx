@@ -1,13 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import StoreMap from "./ui/StoreMap";
-
-const STORE_ADDRESS =
-  "Ki ốt số 10 Đường Hoàng Xá, Xã Quốc Oai, Thành phố Hà Nội, Việt Nam";
-
-// Points to the business's Google Maps listing (not just the geocoded street)
-const STORE_MAP_QUERY =
-  "Công Ty TNHH Dịch Vụ Thương Mại Tổng Hợp Thái Dương, Quốc Oai, Hà Nội";
+import { STORE } from "@/lib/storeInfo";
 
 const Footer = () => {
   return (
@@ -27,32 +21,32 @@ const Footer = () => {
               </div>
             </div>
           </Link>
-          <p className="mt-1">{STORE_ADDRESS}</p>
+          <p className="mt-1">{STORE.address}</p>
           <a
-            href="mailto:thaiduong.ltd.co@gmail.com"
+            href={`mailto:${STORE.email}`}
             className="font-semibold text-white hover:text-accent-gold transition-colors"
           >
-            thaiduong.ltd.co@gmail.com
+            {STORE.email}
           </a>
-          <a
-            href="tel:+84964662298"
-            className="font-semibold text-white hover:text-accent-gold transition-colors"
-          >
-            0964 66 22 98 (Mr. Dương)
-          </a>
-          <a
-            href="tel:+84974498568"
-            className="font-semibold text-white hover:text-accent-gold transition-colors"
-          >
-            0974 498 568 (Mrs. Xuyến)
-          </a>
+          {STORE.phones.map((p) => (
+            <a
+              key={p.tel}
+              href={`tel:${p.tel}`}
+              className="font-semibold text-white hover:text-accent-gold transition-colors"
+            >
+              {p.display} ({p.contact})
+            </a>
+          ))}
         </div>
         {/* DỊCH VỤ */}
         <div className="md:col-span-2 flex flex-col">
           <h3 className="font-medium text-base text-white">DỊCH VỤ</h3>
           <div className="mt-4 flex flex-col gap-3">
-            <Link href="" className="hover:text-white transition-colors">
+            <Link href="/gioi-thieu" className="hover:text-white transition-colors">
               Về Chúng Tôi
+            </Link>
+            <Link href="/lien-he" className="hover:text-white transition-colors">
+              Liên hệ
             </Link>
           </div>
         </div>
@@ -62,16 +56,28 @@ const Footer = () => {
             HƯỚNG DẪN MUA HÀNG
           </h3>
           <div className="mt-4 flex flex-col gap-3">
-            <Link href="" className="hover:text-white transition-colors">
+            <Link
+              href="/chinh-sach/giao-nhan"
+              className="hover:text-white transition-colors"
+            >
               Chính sách giao nhận hàng
             </Link>
-            <Link href="" className="hover:text-white transition-colors">
+            <Link
+              href="/chinh-sach/doi-tra"
+              className="hover:text-white transition-colors"
+            >
               Chính sách đổi trả hàng
             </Link>
-            <Link href="" className="hover:text-white transition-colors">
+            <Link
+              href="/chinh-sach/bao-hanh"
+              className="hover:text-white transition-colors"
+            >
               Chính sách bảo hành
             </Link>
-            <Link href="" className="hover:text-white transition-colors">
+            <Link
+              href="/chinh-sach/thanh-toan"
+              className="hover:text-white transition-colors"
+            >
               Chính sách thanh toán
             </Link>
           </div>
@@ -79,7 +85,7 @@ const Footer = () => {
         {/* CỬA HÀNG - MAP */}
         <div className="md:col-span-3 flex flex-col">
           <h3 className="font-medium text-base text-white">CỬA HÀNG</h3>
-          <StoreMap query={STORE_MAP_QUERY} className="mt-4 h-[200px]" />
+          <StoreMap query={STORE.mapQuery} className="mt-4 h-[200px]" />
         </div>
       </div>
       {/* BOTTOM */}

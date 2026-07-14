@@ -46,6 +46,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${BASE_URL}/list`, changeFrequency: "daily", priority: 0.8 },
+    { url: `${BASE_URL}/gioi-thieu`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${BASE_URL}/lien-he`, changeFrequency: "monthly", priority: 0.5 },
+    {
+      url: `${BASE_URL}/chinh-sach/giao-nhan`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: `${BASE_URL}/chinh-sach/doi-tra`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: `${BASE_URL}/chinh-sach/bao-hanh`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
+    {
+      url: `${BASE_URL}/chinh-sach/thanh-toan`,
+      changeFrequency: "monthly",
+      priority: 0.4,
+    },
   ];
 
   // absoluteUrl percent-encodes Vietnamese diacritics in category slugs

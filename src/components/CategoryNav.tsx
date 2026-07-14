@@ -12,8 +12,7 @@ type Cat = { id: string; name: string; slug: string; subcategories: Sub[] };
 
 const HOME_LINK = { name: "TRANG CHỦ", href: "/" };
 const CONTENT_LINKS = [
-  { name: "DỰ ÁN", href: "/du-an" },
-  { name: "ĐỐI TÁC", href: "/doi-tac" },
+  { name: "GIỚI THIỆU", href: "/gioi-thieu" },
   { name: "LIÊN HỆ", href: "/lien-he" },
 ];
 
