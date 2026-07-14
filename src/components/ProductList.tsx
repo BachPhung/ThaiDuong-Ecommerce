@@ -3,12 +3,13 @@ import Pagination from "./Pagination";
 import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
 import { slugify } from "@/lib/filterUtils";
+import { matchesSearch } from "@/lib/searchText";
+import { fetchAllProducts } from "@/lib/fetchAllProducts";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import ProductCard from "./ui/ProductCard";
 import SectionHeading from "./ui/SectionHeading";
 
 const PRODUCT_PER_PAGE = 20;
-const MAX_LIMIT = 100;
 
 function applyFilters(
   productsData: products.Product[],
@@ -111,22 +112,14 @@ const ProductList = async ({
       [];
 
     if (itemIds.length > 0) {
-      let productQuery = wixClient.products.queryProducts();
+      const allProducts = await fetchAllProducts(
+        wixClient.products.queryProducts()
+      );
 
-      if (searchParams?.name) {
-        productQuery = productQuery.startsWith("name", searchParams.name);
-      }
-
-      const allProducts: products.Product[] = [];
-      let result = await productQuery.limit(MAX_LIMIT).find();
-      allProducts.push(...result.items);
-      while (result.hasNext()) {
-        result = await result.next();
-        allProducts.push(...result.items);
-      }
-
-      let filteredProducts = allProducts.filter((product) =>
-        itemIds.includes(product._id || "")
+      let filteredProducts = allProducts.filter(
+        (product) =>
+          itemIds.includes(product._id || "") &&
+          (!searchParams?.name || matchesSearch(product.name, searchParams.name))
       );
 
       if (searchParams?.sort) {
@@ -152,10 +145,6 @@ const ProductList = async ({
   } else {
     let productQuery = wixClient.products.queryProducts();
 
-    if (searchParams?.name) {
-      productQuery = productQuery.startsWith("name", searchParams.name);
-    }
-
     if (searchParams?.type) {
       productQuery = productQuery.hasSome("productType", [searchParams.type]);
     }
@@ -170,19 +159,19 @@ const ProductList = async ({
       }
     }
 
-    const allProducts: products.Product[] = [];
-    let result = await productQuery.limit(MAX_LIMIT).find();
-    allProducts.push(...result.items);
-    while (result.hasNext()) {
-      result = await result.next();
-      allProducts.push(...result.items);
-    }
+    const allProducts = await fetchAllProducts(productQuery);
 
-    totalPages = Math.ceil(allProducts.length / pageSize);
+    const matchedProducts = searchParams?.name
+      ? allProducts.filter((product) =>
+          matchesSearch(product.name, searchParams.name)
+        )
+      : allProducts;
+
+    totalPages = Math.ceil(matchedProducts.length / pageSize);
     const startIndex = currentPage * pageSize;
     const endIndex = startIndex + pageSize;
-    productItems = allProducts.slice(startIndex, endIndex);
-    hasNext = endIndex < allProducts.length;
+    productItems = matchedProducts.slice(startIndex, endIndex);
+    hasNext = endIndex < matchedProducts.length;
     hasPrev = currentPage > 0;
   }
 

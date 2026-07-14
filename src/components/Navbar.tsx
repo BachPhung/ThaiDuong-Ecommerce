@@ -55,8 +55,10 @@ const Navbar = () => {
       <div className="hidden md:block fixed top-0 left-0 right-0 z-50">
         {/* Top Header - Collapses when scrolled */}
         <div
-          className={`bg-beige border-b shadow-[0_4px_12px_rgba(120,113,108,0.3)] transition-all duration-300 overflow-hidden ${
-            isScrolled ? "max-h-0 opacity-0" : "max-h-32 opacity-100"
+          className={`bg-beige border-b shadow-[0_4px_12px_rgba(120,113,108,0.3)] transition-all duration-300 ${
+            isScrolled
+              ? "max-h-0 opacity-0 overflow-hidden"
+              : "max-h-32 opacity-100"
           }`}
         >
           <div className="px-4 md:px-8 lg:px-16 xl:px-24 2xl:px-32 py-2">

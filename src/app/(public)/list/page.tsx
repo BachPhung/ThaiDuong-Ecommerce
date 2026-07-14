@@ -6,13 +6,14 @@ import Skeleton from "@/components/Skeleton";
 import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
 import { generateDynamicFilters } from "@/lib/filterUtils";
 import { buildCategoryPath, categoryIdBySlug } from "@/lib/categoryPath";
+import { matchesSearch } from "@/lib/searchText";
+import { fetchAllProducts } from "@/lib/fetchAllProducts";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { absoluteUrl } from "@/lib/siteConfig";
 import { products } from "@wix/stores";
 
 export const runtime = "edge";
 
-const MAX_LIMIT = 100;
 const DEFAULT_CATEGORY_SLUG = "tat-ca-san-pham";
 const DEFAULT_CATEGORY_ID = "00000000-000000-000000-000000000001";
 
@@ -92,21 +93,15 @@ async function fetchCategoryProducts(
     return [];
   }
 
-  let productQuery = wixClient.products.queryProducts();
+  const allProducts = await fetchAllProducts(
+    wixClient.products.queryProducts()
+  );
 
-  if (searchParams?.name) {
-    productQuery = productQuery.startsWith("name", searchParams.name);
-  }
-
-  const allProducts: products.Product[] = [];
-  let result = await productQuery.limit(MAX_LIMIT).find();
-  allProducts.push(...result.items);
-  while (result.hasNext()) {
-    result = await result.next();
-    allProducts.push(...result.items);
-  }
-
-  return allProducts.filter((product) => itemIds.includes(product._id || ""));
+  return allProducts.filter(
+    (product) =>
+      itemIds.includes(product._id || "") &&
+      (!searchParams?.name || matchesSearch(product.name, searchParams.name))
+  );
 }
 
 const ListPage = async ({ searchParams }: { searchParams: any }) => {
