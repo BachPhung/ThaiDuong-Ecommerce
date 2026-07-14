@@ -51,7 +51,8 @@ function mapProductImages(p: productsV3.V3Product): ProductImage[] {
 
 function mapProduct(
   p: productsV3.V3Product,
-  categoryIds: string[]
+  categoryIds: string[],
+  inStockOverride?: boolean
 ): AdminProduct {
   // V3 read: product-level price ranges (variantsInfo isn't returned by default).
   // actualPriceRange = selling price, compareAtPriceRange = original ("was") price.
@@ -69,6 +70,12 @@ function mapProduct(
     brand: p.brand?.name ?? "",
     description: p.plainDescription ?? "",
     visible: p.visible ?? true,
+    // Prefer the live inventory-item state (updated synchronously on save);
+    // the product-level aggregate lags ~1 minute behind. Missing/unknown
+    // availability counts as in stock — only an explicit OUT_OF_STOCK from
+    // Wix marks the product as hết hàng.
+    inStock:
+      inStockOverride ?? p.inventory?.availabilityStatus !== "OUT_OF_STOCK",
     imageUrl: rawImg ? toStaticUrl(rawImg) : null,
     images: mapProductImages(p),
     categoryIds,
@@ -84,6 +91,7 @@ const productSchema = z.object({
   brand: z.string().trim().max(80).optional(),
   description: z.string().max(8000).optional(),
   visible: z.boolean(),
+  inStock: z.boolean().default(true),
   imageUrls: z.array(z.string().url("URL ảnh không hợp lệ")).default([]),
   keepMedia: z
     .array(z.object({ id: z.string().min(1).nullable(), url: z.string().min(1) }))
@@ -99,6 +107,7 @@ const bulkIdsSchema = z
 const bulkEditSchema = z
   .object({
     visible: z.boolean().optional(),
+    inStock: z.boolean().optional(),
     addCategoryIds: z.array(z.string().min(1)).optional(),
     removeCategoryIds: z.array(z.string().min(1)).optional(),
     discount: z
@@ -111,6 +120,7 @@ const bulkEditSchema = z
   .refine(
     (p) =>
       p.visible !== undefined ||
+      p.inStock !== undefined ||
       p.addCategoryIds?.length ||
       p.removeCategoryIds?.length ||
       p.discount,
@@ -175,6 +185,58 @@ function mediaFromUrls(urls: string[]): productsV3.Media {
   return { itemsInfo: { items: urls.map((url) => ({ url })) } };
 }
 
+/**
+ * Mark every inventory item of the product as còn hàng / hết hàng using Wix's
+ * untracked "inStock" mode — the admin never has to enter a quantity.
+ *
+ * Reconciles against the product's CURRENT variants: products created through
+ * this admin have no inventory items at first (Wix then reports them as
+ * OUT_OF_STOCK) so missing items are created per variant, existing items are
+ * updated only when their state differs, and items pointing at replaced
+ * variants are ignored.
+ */
+async function applyStockStatus(
+  client: ReturnType<typeof wixClientAdmin>,
+  productId: string,
+  inStock: boolean
+): Promise<void> {
+  const [product, invRes] = await Promise.all([
+    client.productsV3.getProduct(productId),
+    client.inventoryItemsV3
+      .queryInventoryItems()
+      .eq("productId", productId)
+      .find(),
+  ]);
+  const variantIds = (product.variantsInfo?.variants ?? [])
+    .map((v) => v._id)
+    .filter((id): id is string => Boolean(id));
+  const itemByVariant = new Map(
+    (invRes.items ?? [])
+      .filter((item) => item.variantId)
+      .map((item) => [item.variantId, item])
+  );
+
+  for (const variantId of variantIds) {
+    const item = itemByVariant.get(variantId);
+    if (!item) {
+      await client.inventoryItemsV3.createInventoryItem({
+        productId,
+        variantId,
+        inStock,
+      });
+      continue;
+    }
+    if (!item._id || item.revision == null) continue;
+    const alreadyCorrect = item.trackQuantity === false && item.inStock === inStock;
+    if (alreadyCorrect) continue;
+    await client.inventoryItemsV3.updateInventoryItem(item._id, {
+      _id: item._id,
+      revision: item.revision,
+      inStock,
+    });
+  }
+}
+
 async function assignCategories(
   client: ReturnType<typeof wixClientAdmin>,
   productId: string,
@@ -234,24 +296,37 @@ export async function listProductsAction(): Promise<
     await requireAdmin();
     const client = wixClientAdmin();
 
-    const res = await client.productsV3
-      .queryProducts({
-        fields: [
-          "MEDIA_ITEMS_INFO",
-          "DIRECT_CATEGORIES_INFO",
-          "PLAIN_DESCRIPTION",
-        ],
-      })
-      .limit(100)
-      .find();
+    const [res, invRes] = await Promise.all([
+      client.productsV3
+        .queryProducts({
+          fields: [
+            "MEDIA_ITEMS_INFO",
+            "DIRECT_CATEGORIES_INFO",
+            "PLAIN_DESCRIPTION",
+          ],
+        })
+        .limit(100)
+        .find(),
+      // Inventory items are the synchronous source of truth for còn/hết hàng;
+      // the product-level aggregate can lag ~1 minute after a save.
+      client.inventoryItemsV3.queryInventoryItems().limit(1000).find(),
+    ]);
     const items = res.items ?? [];
+
+    const inStockByProduct = new Map<string, boolean>();
+    for (const inv of invRes.items ?? []) {
+      if (!inv.productId || inv.inStock == null) continue;
+      const current = inStockByProduct.get(inv.productId) ?? true;
+      inStockByProduct.set(inv.productId, current && inv.inStock);
+    }
 
     const data = items.map((p) =>
       mapProduct(
         p,
         (p.directCategoriesInfo?.categories ?? [])
           .map((c) => c._id ?? "")
-          .filter(Boolean)
+          .filter(Boolean),
+        p._id ? inStockByProduct.get(p._id) : undefined
       )
     );
     return { success: true, data };
@@ -291,6 +366,10 @@ async function createOneProduct(
     );
   }
 
+  // Without this, freshly created products have no inventory item and Wix
+  // reports them as OUT_OF_STOCK — so always materialize the stock status.
+  await applyStockStatus(client, productId, input.inStock ?? true);
+
   if (input.categoryIds.length) {
     await assignCategories(client, productId, input.categoryIds, []);
   }
@@ -325,6 +404,16 @@ export async function updateProductAction(
       fields: ["MEDIA_ITEMS_INFO", "DIRECT_CATEGORIES_INFO"],
     });
     const core = buildV3Core(parsed);
+    // Keep the variant's identity: without its id Wix REPLACES the variant
+    // with a new one, orphaning the inventory item that tracks stock status.
+    const existingVariantId = existing.variantsInfo?.variants?.[0]?._id;
+    if (existingVariantId && core.variantsInfo?.variants?.[0]) {
+      core.variantsInfo = {
+        variants: [
+          { ...core.variantsInfo.variants[0], _id: existingVariantId },
+        ],
+      };
+    }
     // Media (V3 sets the full gallery inline). When the form sends keepMedia,
     // kept existing items + new uploads become the entire gallery — items the
     // admin removed are simply absent. Without keepMedia, append new URLs to
@@ -355,6 +444,8 @@ export async function updateProductAction(
         typeof client.productsV3.updateProduct
       >[1]
     );
+
+    await applyStockStatus(client, id, parsed.inStock);
 
     const currentCats = (existing.directCategoriesInfo?.categories ?? [])
       .map((c) => c._id ?? "")
@@ -486,6 +577,9 @@ async function editOneProduct(
       payload.variantsInfo = {
         variants: [
           {
+            // Same variant-identity rule as updateProductAction: no id would
+            // make Wix replace the variant and orphan its inventory item.
+            ...(variant?._id ? { _id: variant._id } : {}),
             choices: [],
             visible: patch.visible ?? variant?.visible ?? existing.visible ?? true,
             ...(variant?.sku ? { sku: variant.sku } : {}),
@@ -507,6 +601,10 @@ async function editOneProduct(
         typeof client.productsV3.updateProduct
       >[1]
     );
+  }
+
+  if (patch.inStock !== undefined) {
+    await applyStockStatus(client, id, patch.inStock);
   }
 
   if (patch.addCategoryIds?.length) {
@@ -566,13 +664,28 @@ export async function bulkEditProductsAction(
 // Image upload (Wix Media REST) + logout
 // ---------------------------------------------------------------------------
 
+/**
+ * FormData file entries can arrive as a File/Blob from a different JS realm
+ * than the server's globals (Next dev/edge polyfills), where `instanceof File`
+ * is false for a perfectly valid upload — duck-type the shape instead.
+ */
+function isUploadedFile(
+  value: unknown
+): value is Blob & { name?: unknown; type?: string } {
+  if (typeof value !== "object" || value === null) return false;
+  const blob = value as Partial<Blob>;
+  return (
+    typeof blob.arrayBuffer === "function" && typeof blob.size === "number"
+  );
+}
+
 export async function uploadImageAction(
   formData: FormData
 ): Promise<ActionResult<{ url: string }>> {
   try {
     await requireAdmin();
     const file = formData.get("file");
-    if (!(file instanceof File)) {
+    if (!isUploadedFile(file) || file.size === 0) {
       return { success: false, error: "Không có file" };
     }
     const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -587,7 +700,8 @@ export async function uploadImageAction(
     }
 
     const mimeType = file.type || "image/jpeg";
-    const fileName = file.name || "upload.jpg";
+    const fileName =
+      typeof file.name === "string" && file.name ? file.name : "upload.jpg";
 
     const genRes = await fetch(
       "https://www.wixapis.com/site-media/v1/files/generate-upload-url",

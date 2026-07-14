@@ -36,6 +36,7 @@ const emptyForm = {
   discountValue: "",
   sku: "",
   brand: "",
+  inStock: true,
   descIntro: "",
   specs: [] as SpecRowWithId[],
   visible: true,
@@ -64,6 +65,7 @@ const formFromProduct = (product: AdminProduct): typeof emptyForm => {
       : "",
     sku: product.sku,
     brand: product.brand,
+    inStock: product.inStock,
     descIntro: intro,
     specs: specs.map((s, i) => ({ id: i + 1, ...s })),
     visible: product.visible,
@@ -126,6 +128,7 @@ const ProductDrawerForm = ({
       discountValue: form.discountValue ? Number(form.discountValue) : 0,
       sku: form.sku.trim(),
       brand: form.brand.trim(),
+      inStock: form.inStock,
       description: serializeDescription({
         intro: form.descIntro,
         specs: form.specs,
@@ -230,13 +233,29 @@ const ProductDrawerForm = ({
           </Field>
         </div>
 
-        <Field label="Thương hiệu" htmlFor="p-brand">
-          <Input
-            id="p-brand"
-            value={form.brand}
-            onChange={(e) => set("brand", e.target.value)}
-          />
-        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Thương hiệu" htmlFor="p-brand">
+            <Input
+              id="p-brand"
+              value={form.brand}
+              onChange={(e) => set("brand", e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Tình trạng kho"
+            htmlFor="p-stock"
+            hint="Không cần nhập số lượng."
+          >
+            <Select
+              id="p-stock"
+              value={form.inStock ? "in" : "out"}
+              onChange={(e) => set("inStock", e.target.value === "in")}
+            >
+              <option value="in">Còn hàng</option>
+              <option value="out">Hết hàng</option>
+            </Select>
+          </Field>
+        </div>
 
         <DescriptionEditor
           intro={form.descIntro}

@@ -32,6 +32,15 @@ const CustomizeProducts = ({
     setSelectedOptions((prev) => ({ ...prev, [optionType]: choice }));
   };
 
+  // Untracked inventory ("còn hàng" without a quantity) has inStock=true and
+  // no quantity — only an explicit out-of-stock signal disables a choice.
+  const variantHasStock = (variant: products.Variant): boolean => {
+    const stock = variant.stock;
+    if (!stock) return true;
+    if (stock.trackQuantity) return (stock.quantity ?? 0) > 0;
+    return stock.inStock !== false;
+  };
+
   const isVariantInStock = (choices: { [key: string]: string }) => {
     return variants.some((variant) => {
       const variantChoices = variant.choices;
@@ -40,10 +49,7 @@ const CustomizeProducts = ({
       return (
         Object.entries(choices).every(
           ([key, value]) => variantChoices[key] === value
-        ) &&
-        variant.stock?.inStock &&
-        variant.stock?.quantity &&
-        variant.stock?.quantity > 0
+        ) && variantHasStock(variant)
       );
     });
   };

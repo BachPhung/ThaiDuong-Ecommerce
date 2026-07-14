@@ -263,7 +263,14 @@ const ProductsClient = ({
                     </div>
                   </td>
                   <td className="px-4 py-3 font-medium text-gray-800">
-                    {p.name}
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      {p.name}
+                      {!p.inStock && (
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-600">
+                          Hết hàng
+                        </span>
+                      )}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <Price price={p.price} discountedPrice={p.discountedPrice} />

@@ -18,6 +18,8 @@ import type {
 const emptyForm = {
   updateVisibility: false,
   visibleChoice: "show" as "show" | "hide",
+  updateStock: false,
+  stockChoice: "in" as "in" | "out",
   updateCategories: false,
   categoryMode: "add" as "add" | "remove",
   categoryIds: [] as string[],
@@ -76,7 +78,10 @@ const BulkEditDrawer = ({
     setForm((f) => ({ ...f, [key]: val }));
 
   const anyEnabled =
-    form.updateVisibility || form.updateCategories || form.updateDiscount;
+    form.updateVisibility ||
+    form.updateStock ||
+    form.updateCategories ||
+    form.updateDiscount;
 
   const submit = async () => {
     if (form.updateCategories && form.categoryIds.length === 0) {
@@ -97,6 +102,7 @@ const BulkEditDrawer = ({
       ...(form.updateVisibility
         ? { visible: form.visibleChoice === "show" }
         : {}),
+      ...(form.updateStock ? { inStock: form.stockChoice === "in" } : {}),
       ...(form.updateCategories && form.categoryMode === "add"
         ? { addCategoryIds: form.categoryIds }
         : {}),
@@ -191,6 +197,42 @@ const BulkEditDrawer = ({
                   onChange={() => set("visibleChoice", "hide")}
                 />
                 Ẩn khỏi website
+              </label>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-stone-100 pt-4">
+          <GroupToggle
+            label="Cập nhật tình trạng kho"
+            checked={form.updateStock}
+            onChange={(v) => set("updateStock", v)}
+          />
+          {form.updateStock && (
+            <div
+              className="flex gap-4 pl-6"
+              role="radiogroup"
+              aria-label="Tình trạng kho"
+            >
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="radio"
+                  name="bulk-stock"
+                  className="h-4 w-4 border-stone-300 text-primary focus:ring-primary"
+                  checked={form.stockChoice === "in"}
+                  onChange={() => set("stockChoice", "in")}
+                />
+                Còn hàng
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
+                <input
+                  type="radio"
+                  name="bulk-stock"
+                  className="h-4 w-4 border-stone-300 text-primary focus:ring-primary"
+                  checked={form.stockChoice === "out"}
+                  onChange={() => set("stockChoice", "out")}
+                />
+                Hết hàng
               </label>
             </div>
           )}

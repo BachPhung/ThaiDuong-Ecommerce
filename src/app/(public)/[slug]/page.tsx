@@ -166,11 +166,11 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const images = (product.media?.items ?? [])
     .map((item) => item.image?.url)
     .filter((u): u is string => Boolean(u));
+  const isOutOfStock = product.stock?.inventoryStatus === "OUT_OF_STOCK";
   // In-store-only business: available stock maps to InStoreOnly, not InStock.
-  const availability =
-    product.stock?.inventoryStatus === "OUT_OF_STOCK"
-      ? "https://schema.org/OutOfStock"
-      : "https://schema.org/InStoreOnly";
+  const availability = isOutOfStock
+    ? "https://schema.org/OutOfStock"
+    : "https://schema.org/InStoreOnly";
   const sku = product.sku || product.variants?.[0]?.variant?.sku || undefined;
   const jsonLd = {
     "@context": "https://schema.org",
@@ -253,12 +253,21 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
                 size="lg"
                 showDiscountBadge
               />
+              {isOutOfStock && (
+                <p className="mt-3 w-max rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white">
+                  Hết hàng
+                </p>
+              )}
             </div>
 
             <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />
 
-            {/* Product Options */}
-            {product.variants && product.productOptions && (
+            {/* Product Options — only for products that actually have
+                selectable options; the default single variant has none and
+                stock status is already shown next to the price. */}
+            {product.variants &&
+              product.productOptions &&
+              product.productOptions.length > 0 && (
               <>
                 <CustomizeProducts
                   productId={product._id!}

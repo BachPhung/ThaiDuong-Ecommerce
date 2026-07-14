@@ -17,12 +17,19 @@ const ProductCard = ({
   variant?: "grid" | "featured";
 }) => {
   const imageSrc = product.media?.mainMedia?.image?.url || "/product.png";
+  const isOutOfStock = product.stock?.inventoryStatus === "OUT_OF_STOCK";
+  const outOfStockBadge = isOutOfStock && (
+    <span className="absolute left-2 top-2 z-10 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
+      Hết hàng
+    </span>
+  );
 
   if (variant === "featured") {
     return (
       <Link href={"/" + product.slug} className="group flex w-full h-full">
         <div className="flex w-full h-full flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-xl">
           <div className="relative w-full aspect-[4/3] overflow-hidden bg-stone-50">
+            {outOfStockBadge}
             <Image
               src={imageSrc}
               alt={product.name || "Sản phẩm"}
@@ -65,6 +72,7 @@ const ProductCard = ({
       className="group w-full flex flex-col gap-4 sm:w-[45%] lg:w-[22%]"
     >
       <div className="relative w-full h-80 overflow-hidden bg-gray-50">
+        {outOfStockBadge}
         <Image
           src={imageSrc}
           alt={product.name || "Sản phẩm"}

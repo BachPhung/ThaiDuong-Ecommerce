@@ -29,6 +29,8 @@ export type AdminProduct = {
   brand: string;
   description: string;
   visible: boolean;
+  /** Availability toggle — no quantity tracking, just còn hàng / hết hàng. */
+  inStock: boolean;
   imageUrl: string | null;
   /** All media items, in display order (first = main image). */
   images: ProductImage[];
@@ -44,6 +46,8 @@ export type ProductFormInput = {
   brand?: string;
   description?: string;
   visible: boolean;
+  /** Availability toggle; omitted (e.g. bulk add) means còn hàng. */
+  inStock?: boolean;
   imageUrls: string[];
   /**
    * Update only: existing media items to keep. Items the admin removed in the
@@ -55,6 +59,8 @@ export type ProductFormInput = {
 
 export type BulkEditInput = {
   visible?: boolean;
+  /** Availability toggle (còn hàng / hết hàng) — no quantity tracking. */
+  inStock?: boolean;
   addCategoryIds?: string[];
   removeCategoryIds?: string[];
   /** type NONE clears any existing discount (value is ignored). */
