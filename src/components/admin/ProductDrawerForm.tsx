@@ -4,11 +4,18 @@ import { useEffect, useState } from "react";
 import Drawer from "@/components/ui/Drawer";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/Field";
+import { Checkbox, Field, Input, Select } from "@/components/ui/Field";
 import ProductImagesField, {
   imageKey,
 } from "@/components/admin/ProductImagesField";
+import DescriptionEditor, {
+  SpecRowWithId,
+} from "@/components/admin/DescriptionEditor";
 import CategoryMultiSelect from "@/components/admin/CategoryMultiSelect";
+import {
+  parseDescription,
+  serializeDescription,
+} from "@/lib/productDescription";
 import { useToast } from "@/components/ui/Toast";
 import {
   createProductAction,
@@ -29,7 +36,8 @@ const emptyForm = {
   discountValue: "",
   sku: "",
   brand: "",
-  description: "",
+  descIntro: "",
+  specs: [] as SpecRowWithId[],
   visible: true,
   imageUrls: [] as string[],
   removedImageKeys: [] as string[],
@@ -43,6 +51,9 @@ const emptyForm = {
 const formFromProduct = (product: AdminProduct): typeof emptyForm => {
   const hasDiscount =
     product.price != null && product.discountedPrice != null;
+  // The stored description is HTML; the form shows it as intro + spec rows
+  // so the admin never edits raw markup.
+  const { intro, specs } = parseDescription(product.description);
   return {
     ...emptyForm,
     name: product.name,
@@ -53,7 +64,8 @@ const formFromProduct = (product: AdminProduct): typeof emptyForm => {
       : "",
     sku: product.sku,
     brand: product.brand,
-    description: product.description,
+    descIntro: intro,
+    specs: specs.map((s, i) => ({ id: i + 1, ...s })),
     visible: product.visible,
     categoryIds: product.categoryIds,
   };
@@ -114,7 +126,10 @@ const ProductDrawerForm = ({
       discountValue: form.discountValue ? Number(form.discountValue) : 0,
       sku: form.sku.trim(),
       brand: form.brand.trim(),
-      description: form.description.trim(),
+      description: serializeDescription({
+        intro: form.descIntro,
+        specs: form.specs,
+      }),
       visible: form.visible,
       imageUrls: form.imageUrls,
       ...(isEdit
@@ -223,14 +238,12 @@ const ProductDrawerForm = ({
           />
         </Field>
 
-        <Field label="Mô tả" htmlFor="p-desc">
-          <Textarea
-            id="p-desc"
-            rows={4}
-            value={form.description}
-            onChange={(e) => set("description", e.target.value)}
-          />
-        </Field>
+        <DescriptionEditor
+          intro={form.descIntro}
+          specs={form.specs}
+          onIntroChange={(intro) => set("descIntro", intro)}
+          onSpecsChange={(specs) => set("specs", specs)}
+        />
 
         <Field label="Danh mục">
           <CategoryMultiSelect
