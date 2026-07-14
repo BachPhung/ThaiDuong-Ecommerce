@@ -8,6 +8,27 @@ import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 
+/**
+ * Upload image files to Wix media and return their public URLs. Non-image
+ * files are skipped; failures are reported per file via onError. Shared by
+ * the single-product gallery and the bulk-add grid rows.
+ */
+export async function uploadImageFiles(
+  files: FileList | File[],
+  onError: (message: string) => void
+): Promise<string[]> {
+  const added: string[] = [];
+  for (const file of Array.from(files)) {
+    if (!file.type.startsWith("image/")) continue;
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await uploadImageAction(fd);
+    if (res.success) added.push(res.data.url);
+    else onError(`Upload lỗi: ${res.error}`);
+  }
+  return added;
+}
+
 /** URL input + drag-drop upload zone. Emits added image URLs via onAdd. */
 const ImageUploadControls = ({
   onAdd,
@@ -37,15 +58,9 @@ const ImageUploadControls = ({
 
   const uploadFiles = async (files: FileList | File[]) => {
     setUploadingState(true);
-    const added: string[] = [];
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith("image/")) continue;
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await uploadImageAction(fd);
-      if (res.success) added.push(res.data.url);
-      else toast({ type: "error", message: `Upload lỗi: ${res.error}` });
-    }
+    const added = await uploadImageFiles(files, (message) =>
+      toast({ type: "error", message })
+    );
     if (added.length) onAdd(added);
     setUploadingState(false);
   };

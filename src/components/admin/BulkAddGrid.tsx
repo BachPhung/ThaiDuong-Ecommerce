@@ -1,13 +1,26 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { IoAddOutline, IoTrashOutline } from "react-icons/io5";
+import {
+  IoAddOutline,
+  IoChevronDownOutline,
+  IoChevronForwardOutline,
+  IoClose,
+  IoCloudUploadOutline,
+  IoTrashOutline,
+} from "react-icons/io5";
 import Drawer from "@/components/ui/Drawer";
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { Input, Select } from "@/components/ui/Field";
 import { useToast } from "@/components/ui/Toast";
+import { uploadImageFiles } from "@/components/ui/ImageUploadControls";
 import { bulkCreateProductsAction } from "@/app/admin/actions";
+import {
+  SpecRowsEditor,
+  SpecRowWithId,
+} from "@/components/admin/DescriptionEditor";
+import { serializeDescription } from "@/lib/productDescription";
 import type {
   BulkRowResult,
   CategoryOption,
@@ -21,6 +34,10 @@ type Row = {
   sku: string;
   categoryId: string;
   imageUrl: string;
+  /** Images uploaded by dropping/choosing files, already on Wix media. */
+  uploadedUrls: string[];
+  specs: SpecRowWithId[];
+  specsOpen: boolean;
 };
 
 const makeRow = (id: number): Row => ({
@@ -30,7 +47,16 @@ const makeRow = (id: number): Row => ({
   sku: "",
   categoryId: "",
   imageUrl: "",
+  uploadedUrls: [],
+  specs: [],
+  specsOpen: false,
 });
+
+const dragHasFiles = (e: React.DragEvent): boolean =>
+  Array.from(e.dataTransfer.types).includes("Files");
+
+const filledSpecs = (specs: SpecRowWithId[]): SpecRowWithId[] =>
+  specs.filter((s) => s.label.trim() || s.value.trim());
 
 const BulkAddGrid = ({
   open,
@@ -51,10 +77,60 @@ const BulkAddGrid = ({
   ]);
   const [saving, setSaving] = useState(false);
   const [results, setResults] = useState<BulkRowResult[] | null>(null);
+  const [uploadingRowIds, setUploadingRowIds] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [dragRowId, setDragRowId] = useState<number | null>(null);
+  const filePickRef = useRef<HTMLInputElement>(null);
+  const filePickRowRef = useRef<number | null>(null);
   const toast = useToast();
+
+  const setRowUploading = (rowId: number, uploading: boolean) =>
+    setUploadingRowIds((prev) => {
+      const next = new Set(prev);
+      if (uploading) next.add(rowId);
+      else next.delete(rowId);
+      return next;
+    });
+
+  const uploadToRow = async (rowId: number, files: FileList | File[]) => {
+    setRowUploading(rowId, true);
+    const added = await uploadImageFiles(files, (message) =>
+      toast({ type: "error", message })
+    );
+    if (added.length) {
+      setRows((r) =>
+        r.map((row) =>
+          row.id === rowId
+            ? { ...row, uploadedUrls: [...row.uploadedUrls, ...added] }
+            : row
+        )
+      );
+    }
+    setRowUploading(rowId, false);
+  };
+
+  const removeUploadedImage = (rowId: number, url: string) =>
+    setRows((r) =>
+      r.map((row) =>
+        row.id === rowId
+          ? { ...row, uploadedUrls: row.uploadedUrls.filter((u) => u !== url) }
+          : row
+      )
+    );
+
+  const anyUploading = uploadingRowIds.size > 0;
 
   const update = (i: number, key: keyof Row, val: string) =>
     setRows((r) => r.map((row, idx) => (idx === i ? { ...row, [key]: val } : row)));
+  const updateSpecs = (i: number, specs: SpecRowWithId[]) =>
+    setRows((r) => r.map((row, idx) => (idx === i ? { ...row, specs } : row)));
+  const toggleSpecs = (i: number) =>
+    setRows((r) =>
+      r.map((row, idx) =>
+        idx === i ? { ...row, specsOpen: !row.specsOpen } : row
+      )
+    );
   const addRow = () => setRows((r) => [...r, makeRow(nextId())]);
   const removeRow = (i: number) =>
     setRows((r) => (r.length > 1 ? r.filter((_, idx) => idx !== i) : r));
@@ -70,7 +146,18 @@ const BulkAddGrid = ({
       price: Number(r.price) || 0,
       visible: true,
       sku: r.sku.trim(),
-      imageUrls: r.imageUrl.trim() ? [r.imageUrl.trim()] : [],
+      ...(filledSpecs(r.specs).length
+        ? {
+            description: serializeDescription({
+              intro: "",
+              specs: filledSpecs(r.specs),
+            }),
+          }
+        : {}),
+      imageUrls: [
+        ...(r.imageUrl.trim() ? [r.imageUrl.trim()] : []),
+        ...r.uploadedUrls,
+      ],
       categoryIds: r.categoryId ? [r.categoryId] : [],
     }));
 
@@ -109,21 +196,55 @@ const BulkAddGrid = ({
             <Button variant="ghost" onClick={onClose} disabled={saving}>
               Đóng
             </Button>
-            <Button onClick={submit} disabled={saving}>
-              {saving && <Spinner />} Lưu tất cả
+            <Button onClick={submit} disabled={saving || anyUploading}>
+              {saving && <Spinner />}
+              {anyUploading ? "Đang tải ảnh…" : "Lưu tất cả"}
             </Button>
           </div>
         </div>
       }
     >
       <div className="flex flex-col gap-3">
+        <input
+          ref={filePickRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const rowId = filePickRowRef.current;
+            if (e.target.files && rowId != null) {
+              uploadToRow(rowId, e.target.files);
+            }
+            e.target.value = "";
+          }}
+        />
         <p className="text-xs text-gray-500">
-          Nhập nhanh nhiều sản phẩm. Chỉ cần tên + giá; ảnh dán bằng URL.
+          Nhập nhanh nhiều sản phẩm. Chỉ cần tên + giá; ảnh dán URL hoặc
+          kéo-thả file vào dòng.
         </p>
         {rows.map((row, i) => (
           <div
             key={row.id}
-            className="flex flex-col gap-2 rounded-lg border border-stone-200 p-3"
+            onDragOver={(e) => {
+              if (!dragHasFiles(e)) return;
+              e.preventDefault();
+              setDragRowId(row.id);
+            }}
+            onDragLeave={() =>
+              setDragRowId((d) => (d === row.id ? null : d))
+            }
+            onDrop={(e) => {
+              if (!dragHasFiles(e)) return;
+              e.preventDefault();
+              setDragRowId(null);
+              uploadToRow(row.id, e.dataTransfer.files);
+            }}
+            className={`flex flex-col gap-2 rounded-lg border p-3 transition-colors ${
+              dragRowId === row.id
+                ? "border-primary bg-primary/5"
+                : "border-stone-200"
+            }`}
           >
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-gray-400">#{i + 1}</span>
@@ -166,11 +287,76 @@ const BulkAddGrid = ({
                 ))}
               </Select>
             </div>
-            <Input
-              placeholder="Link ảnh (URL)"
-              value={row.imageUrl}
-              onChange={(e) => update(i, "imageUrl", e.target.value)}
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                placeholder="Link ảnh (URL) — hoặc kéo-thả ảnh vào dòng này"
+                value={row.imageUrl}
+                onChange={(e) => update(i, "imageUrl", e.target.value)}
+              />
+              <button
+                type="button"
+                aria-label="Chọn ảnh từ máy"
+                title="Chọn ảnh từ máy"
+                disabled={uploadingRowIds.has(row.id)}
+                onClick={() => {
+                  filePickRowRef.current = row.id;
+                  filePickRef.current?.click();
+                }}
+                className="rounded-md border border-stone-300 p-2.5 text-gray-500 transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {uploadingRowIds.has(row.id) ? (
+                  <Spinner />
+                ) : (
+                  <IoCloudUploadOutline />
+                )}
+              </button>
+            </div>
+            {row.uploadedUrls.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {row.uploadedUrls.map((url) => (
+                  <span
+                    key={url}
+                    className="relative h-12 w-12 overflow-hidden rounded-md border border-stone-200 bg-stone-50"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Xoá ảnh"
+                      onClick={() => removeUploadedImage(row.id, url)}
+                      className="absolute right-0 top-0 rounded-bl bg-black/60 p-0.5 text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <IoClose className="text-xs" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => toggleSpecs(i)}
+              aria-expanded={row.specsOpen}
+              className="flex w-max items-center gap-1 rounded px-1 py-1 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              {row.specsOpen ? (
+                <IoChevronDownOutline aria-hidden />
+              ) : (
+                <IoChevronForwardOutline aria-hidden />
+              )}
+              Thông số kỹ thuật
+              {filledSpecs(row.specs).length > 0 &&
+                ` (${filledSpecs(row.specs).length})`}
+            </button>
+            {row.specsOpen && (
+              <SpecRowsEditor
+                specs={row.specs}
+                onChange={(specs) => updateSpecs(i, specs)}
+              />
+            )}
           </div>
         ))}
 
