@@ -23,6 +23,10 @@ function toSuggestion(product: products.Product): SearchSuggestion {
  * ONCE per visitor (on first focus of the search box) and filtered client-side
  * so each keystroke costs zero network round-trips. Cached by the browser so
  * repeat opens within a couple of minutes are instant.
+ *
+ * Assumes a store-sized catalog (hundreds of SKUs → tens of KB of JSON). If
+ * the catalog ever grows to thousands, ship only id/name/slug here and fetch
+ * image/price lazily for the visible suggestions instead.
  */
 export async function GET() {
   try {

@@ -15,11 +15,15 @@ import Price from "./ui/Price";
 const MAX_SUGGESTIONS = 6;
 
 /**
- * The product index is fetched once per page load (on first focus) and kept at
- * module level so remounts (e.g. route changes) reuse it. Each keystroke then
- * filters locally — zero network latency while typing.
+ * The product index is fetched on first focus and kept at module level so
+ * remounts (e.g. route changes) reuse it. Each keystroke then filters
+ * locally — zero network latency while typing. A short TTL re-fetches during
+ * long sessions so flash-sale prices in the preview don't go permanently
+ * stale (matches the endpoint's Cache-Control max-age).
  */
+const INDEX_TTL_MS = 120_000;
 let cachedIndex: SearchSuggestion[] | null = null;
+let cachedIndexAt = 0;
 let pendingIndexFetch: Promise<SearchSuggestion[]> | null = null;
 
 async function fetchSearchIndex(): Promise<SearchSuggestion[]> {
@@ -35,14 +39,20 @@ async function fetchSearchIndex(): Promise<SearchSuggestion[]> {
 }
 
 async function loadSearchIndex(): Promise<SearchSuggestion[]> {
-  if (cachedIndex) return cachedIndex;
+  const isFresh = cachedIndex && Date.now() - cachedIndexAt < INDEX_TTL_MS;
+  if (isFresh && cachedIndex) return cachedIndex;
   try {
     pendingIndexFetch = pendingIndexFetch ?? fetchSearchIndex();
-    cachedIndex = await pendingIndexFetch;
-    return cachedIndex;
+    const items = await pendingIndexFetch;
+    cachedIndex = items;
+    cachedIndexAt = Date.now();
+    return items;
   } catch (error) {
-    pendingIndexFetch = null; // allow a retry on the next focus/keystroke
+    // A stale index beats an empty dropdown; only fail with no data at all.
+    if (cachedIndex) return cachedIndex;
     throw error;
+  } finally {
+    pendingIndexFetch = null; // next call after TTL/failure starts a new fetch
   }
 }
 
@@ -62,10 +72,6 @@ const SearchBar = () => {
   const trimmedQuery = query.trim();
 
   const ensureIndexLoaded = useCallback(() => {
-    if (cachedIndex) {
-      setIndex(cachedIndex);
-      return;
-    }
     loadSearchIndex()
       .then(setIndex)
       .catch((error) =>
