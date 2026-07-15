@@ -1,24 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useContext, useEffect, useState } from "react";
-import { IoChevronDown, IoChevronUp, IoClose } from "react-icons/io5";
-import { WixClientContext } from "@/context/wixContext";
-import { categories as categoriesModule } from "@wix/categories";
-
-interface SubCategory {
-  id: string;
-  name: string;
-  slug: string;
-}
-
-interface CategoryItem {
-  id: string;
-  name: string;
-  slug: string;
-  subcategories?: SubCategory[];
-}
+import { useState } from "react";
+import { IoChevronDown, IoChevronUp, IoClose, IoMenu } from "react-icons/io5";
+import { useCategories } from "@/hooks/useCategories";
 
 const navLinks = [
   { name: "TRANG CHỦ", href: "/" },
@@ -29,70 +14,10 @@ const navLinks = [
 const Menu = () => {
   const [open, setOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-  const [showCategories, setShowCategories] = useState(false);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const wixClient = useContext(WixClientContext);
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      setIsLoading(true);
-      try {
-        const res = await wixClient.categories.searchCategories(
-          {},
-          { treeReference: { appNamespace: "@wix/stores" } }
-        );
-
-        const allCategories = res.categories || [];
-
-        // Build hierarchical structure: separate root categories and subcategories
-        const rootCategories: CategoryItem[] = [];
-        const childrenMap = new Map<string, SubCategory[]>();
-
-        // First pass: identify children
-        allCategories.forEach((cat: categoriesModule.Category) => {
-          if (cat.parentCategory?._id) {
-            const parentId = cat.parentCategory._id;
-            const children = childrenMap.get(parentId) || [];
-            children.push({
-              id: cat._id || "",
-              name: cat.name || "",
-              slug: cat.slug || "",
-            });
-            childrenMap.set(parentId, children);
-          }
-        });
-
-        // Second pass: build root categories with their children
-        allCategories.forEach((cat: categoriesModule.Category) => {
-          if (!cat.parentCategory?._id) {
-            rootCategories.push({
-              id: cat._id || "",
-              name: cat.name || "",
-              slug: cat.slug || "",
-              subcategories: childrenMap.get(cat._id || ""),
-            });
-          }
-        });
-
-        // Prioritize "Tất cả sản phẩm" to be first
-        rootCategories.sort((a, b) => {
-          if (a.name === "Tất cả sản phẩm") return -1;
-          if (b.name === "Tất cả sản phẩm") return 1;
-          return 0;
-        });
-
-        setCategories(rootCategories);
-      } catch (error) {
-        console.error("Failed to fetch categories:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchCategories();
-  }, [wixClient]);
+  // Categories are the primary mobile navigation — visible as soon as the
+  // drawer opens instead of hidden behind an extra tap.
+  const [showCategories, setShowCategories] = useState(true);
+  const { categories, isLoading } = useCategories();
 
   const toggleCategory = (id: string) => {
     setExpandedCategory(expandedCategory === id ? null : id);
@@ -104,9 +29,9 @@ const Menu = () => {
         type="button"
         aria-label="Mở menu"
         onClick={() => setOpen(true)}
-        className="cursor-pointer"
+        className="flex h-11 w-11 cursor-pointer items-center justify-center text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <Image src="/menu.png" alt="" width={28} height={28} />
+        <IoMenu className="text-3xl" />
       </button>
 
       {/* Overlay */}

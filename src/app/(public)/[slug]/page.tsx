@@ -8,6 +8,7 @@ import { applyFlashSaleOverlay, getActiveDiscountMap } from "@/lib/flashSaleOver
 import { notFound } from "next/navigation";
 import sanitizeHtml from "@/lib/sanitizeHtml";
 import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
+import Container from "@/components/ui/Container";
 import { buildCategoryPath, pickProductCategoryId } from "@/lib/categoryPath";
 import { BASE_URL } from "@/lib/siteConfig";
 
@@ -216,11 +217,11 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <div className="px-4 md:px-8 lg:px-12 xl:px-16 2xl:px-24 py-8 lg:py-12">
+      <Container className="py-8 lg:py-12">
         <Breadcrumb items={breadcrumbItems} className="mb-6" />
         <div className="flex flex-col lg:flex-row items-start gap-6 lg:gap-8">
           {/* IMG */}
-          <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max bg-white rounded-2xl border border-stone-200 shadow-sm p-4 md:p-6">
+          <div className="w-full lg:w-[60%] xl:w-[65%] lg:sticky top-32 h-max bg-white rounded-xl border border-stone-200 shadow-sm p-4 md:p-6">
             <ProductImages
               items={product.media?.items}
               productName={product.name || "Sản phẩm"}
@@ -228,7 +229,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
           </div>
 
           {/* TEXTS */}
-          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-6 bg-white rounded-2xl border border-stone-200 shadow-sm p-6 md:p-8">
+          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-6 bg-white rounded-xl border border-stone-200 shadow-sm p-6 md:p-8">
             <div>
               <h1 className="text-3xl lg:text-4xl font-serif text-gray-900 mb-3">
                 {product.name}
@@ -299,7 +300,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
               )}
           </div>
         </div>
-      </div>
+      </Container>
     </div>
   );
 };

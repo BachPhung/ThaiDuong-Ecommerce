@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { IoCallOutline, IoMailOutline } from "react-icons/io5";
 import Breadcrumb from "@/components/ui/Breadcrumb";
+import Container from "@/components/ui/Container";
 import { STORE } from "@/lib/storeInfo";
 
 /** Shared shell for static content pages (about + policies). */
@@ -13,7 +14,7 @@ const PolicyPage = ({
   intro?: string;
   children: ReactNode;
 }) => (
-  <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 pb-16 md:pb-24">
+  <Container className="pb-16 md:pb-24">
     <Breadcrumb
       items={[{ label: "Trang chủ", href: "/" }, { label: title }]}
       className="mt-10"
@@ -27,7 +28,7 @@ const PolicyPage = ({
       </p>
     )}
     <div className="mt-8 max-w-3xl space-y-8">{children}</div>
-  </div>
+  </Container>
 );
 
 export const PolicySection = ({

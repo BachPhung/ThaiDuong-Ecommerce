@@ -23,11 +23,11 @@ interface Slide {
    */
   mobileImage?: string;
   alt: string;
-  title?: string;
-  subtitle?: string;
-  description?: string;
-  buttonText?: string;
-  buttonLink?: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+  buttonText: string;
+  buttonLink: string;
 }
 
 const slides: Slide[] = [
@@ -36,6 +36,7 @@ const slides: Slide[] = [
     image: "/phong-khach.webp",
     mobileImage: "/phong-khach-m.jpg",
     alt: "Nội thất phòng khách cao cấp Thái Dương",
+    eyebrow: "Không gian sống",
     title: "Phòng khách",
     description: "Nội thất phòng khách cao cấp",
     buttonText: "Xem ngay",
@@ -46,6 +47,9 @@ const slides: Slide[] = [
     image: "/thiet-bi-phong-tam.jpg",
     mobileImage: "/thiet-bi-phong-tam-mb.jpg",
     alt: "Thiết bị phòng tắm Thái Dương",
+    eyebrow: "Thiết bị vệ sinh",
+    title: "Phòng tắm hiện đại",
+    description: "Thiết bị phòng tắm chính hãng, đa dạng thương hiệu",
     buttonText: "Khám phá",
     buttonLink: "/list?category=thiết-bị-phòng-tắm",
   },
@@ -54,7 +58,8 @@ const slides: Slide[] = [
     image: "/gach-op-lat.jpg",
     mobileImage: "/gach-op-lat-mb.jpg",
     alt: "Gạch ốp lát đa dạng mẫu mã",
-    subtitle: "Đa dạng mẫu mã",
+    eyebrow: "Đa dạng mẫu mã",
+    title: "Gạch ốp lát",
     description: "Gạch vân đá marble, gạch vân gỗ, gạch giả cổ...",
     buttonText: "Xem sản phẩm",
     buttonLink: "/list?category=gach-op-lat",
@@ -111,41 +116,27 @@ const HeroCarousel = () => {
               />
 
               {/* Overlay scrim for text legibility (darker on the left where the text sits) */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent md:from-black/20 md:via-black/10" />
-
-              {/* Decorative Elements */}
-              <div className="absolute inset-0 opacity-30 pointer-events-none">
-                <div className="absolute top-10 left-10 w-32 h-32 rounded-full bg-accent-gold/30 blur-3xl" />
-                <div className="absolute bottom-20 right-20 w-48 h-48 rounded-full bg-primary/20 blur-3xl" />
-              </div>
+              <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent md:via-black/25" />
 
               {/* Content */}
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full px-8 md:px-16 lg:px-24 xl:px-32">
                   <div className="max-w-2xl">
-                    {slide.title && (
-                      <h2 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-serif font-bold text-white mb-4 drop-shadow-lg">
-                        {slide.title}
-                      </h2>
-                    )}
-                    {slide.subtitle && (
-                      <p className="text-xl md:text-2xl lg:text-3xl text-accent-gold font-medium mb-4 drop-shadow-md">
-                        {slide.subtitle}
-                      </p>
-                    )}
-                    {slide.description && (
-                      <p className="text-base md:text-lg text-white/90 mb-8 drop-shadow-md">
-                        {slide.description}
-                      </p>
-                    )}
-                    {slide.buttonText && slide.buttonLink && (
-                      <Link
-                        href={slide.buttonLink}
-                        className="inline-block px-8 py-3 bg-accent-gold hover:brightness-95 text-primary-dark font-semibold rounded-sm transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105"
-                      >
-                        {slide.buttonText}
-                      </Link>
-                    )}
+                    <p className="text-sm md:text-base font-semibold uppercase tracking-[0.2em] text-accent-gold mb-3 drop-shadow-md">
+                      {slide.eyebrow}
+                    </p>
+                    <h2 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-serif font-bold text-white mb-4 drop-shadow-lg">
+                      {slide.title}
+                    </h2>
+                    <p className="text-base md:text-lg text-white/90 mb-8 drop-shadow-md">
+                      {slide.description}
+                    </p>
+                    <Link
+                      href={slide.buttonLink}
+                      className="inline-block px-8 py-3 bg-accent-gold hover:brightness-95 text-primary-dark font-semibold rounded transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105"
+                    >
+                      {slide.buttonText}
+                    </Link>
                   </div>
                 </div>
               </div>

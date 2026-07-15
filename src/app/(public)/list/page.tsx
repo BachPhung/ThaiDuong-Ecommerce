@@ -4,6 +4,7 @@ import Filter from "@/components/Filter";
 import ProductList from "@/components/ProductList";
 import Skeleton from "@/components/Skeleton";
 import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
+import Container from "@/components/ui/Container";
 import { generateDynamicFilters } from "@/lib/filterUtils";
 import { buildCategoryPath, categoryIdBySlug } from "@/lib/categoryPath";
 import { matchesSearch } from "@/lib/searchText";
@@ -142,7 +143,7 @@ const ListPage = async ({ searchParams }: { searchParams: any }) => {
   }
 
   return (
-    <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 pb-16 md:pb-24 relative">
+    <Container className="pb-16 md:pb-24 relative">
       {/* FILTER */}
       <Filter filters={filterConfigs} />
       {/* PRODUCTS */}
@@ -157,7 +158,7 @@ const ListPage = async ({ searchParams }: { searchParams: any }) => {
           initialProducts={categoryProducts}
         />
       </Suspense>
-    </div>
+    </Container>
   );
 };
 

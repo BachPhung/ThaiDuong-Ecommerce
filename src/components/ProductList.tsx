@@ -8,6 +8,7 @@ import { fetchAllProducts } from "@/lib/fetchAllProducts";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import ProductCard from "./ui/ProductCard";
 import SectionHeading from "./ui/SectionHeading";
+import Container from "./ui/Container";
 
 const PRODUCT_PER_PAGE = 20;
 
@@ -189,10 +190,10 @@ const ProductList = async ({
   if (horizontalScroll) {
     return (
       <section className="py-12 md:py-16 bg-gradient-to-b from-stone-50 to-white">
-        <div className="max-w-[1400px] mx-auto px-4 md:px-8 lg:px-16">
+        <Container>
           {title && <SectionHeading uppercase>{title}</SectionHeading>}
           <HorizontalScroll>{productCards}</HorizontalScroll>
-        </div>
+        </Container>
       </section>
     );
   }
@@ -200,12 +201,12 @@ const ProductList = async ({
   return (
     <div>
       {title && <SectionHeading>{title}</SectionHeading>}
-      <div className="mt-12 flex gap-x-8 gap-y-16 justify-start flex-wrap">
+      <div className="mt-12 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
         {productCards}
-        {totalPages > 1 && (
-          <Pagination currentPage={currentPage} totalPages={totalPages} />
-        )}
       </div>
+      {totalPages > 1 && (
+        <Pagination currentPage={currentPage} totalPages={totalPages} />
+      )}
     </div>
   );
 };

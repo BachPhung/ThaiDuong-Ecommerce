@@ -9,6 +9,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { IoCheckmark, IoChevronDown, IoClose } from "react-icons/io5";
 
 type FilterOption = {
   value: string;
@@ -71,10 +72,10 @@ function FilterDropdown({
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={`
-          flex items-center gap-2 px-4 py-2.5 rounded-md border transition-all
+          flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded border transition-all
           ${
             hasSelection
-              ? "bg-gray-800 text-white border-gray-800"
+              ? "bg-primary text-white border-primary"
               : "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
           }
           ${isPending ? "opacity-70" : ""}
@@ -84,60 +85,51 @@ function FilterDropdown({
           {filter.label}
           {hasSelection && ` (${selectedValues.length})`}
         </span>
-        <svg
-          className={`w-4 h-4 transition-transform ${
-            isOpen ? "rotate-180" : ""
-          }`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 9l-7 7-7-7"
-          />
-        </svg>
+        <IoChevronDown
+          aria-hidden
+          className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg z-50 min-w-[180px]">
-          <div className="py-2">
-            {filter.options.map((option) => (
-              <label
-                key={option.value}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedValues.includes(option.value)}
-                  onChange={() => onToggle(filter.key, option.value)}
-                  className="w-4 h-4 rounded border-gray-300 text-gray-800 focus:ring-gray-500 cursor-pointer"
-                />
-                <span className="text-sm text-gray-700">{option.label}</span>
-              </label>
-            ))}
-          </div>
-          <button
+        <>
+          {/* Backdrop for the mobile bottom sheet */}
+          <div
+            className="fixed inset-0 z-40 bg-black/40 md:hidden"
             onClick={() => setIsOpen(false)}
-            className="absolute -top-2 -right-2 w-6 h-6 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-500 transition-colors"
-          >
-            <svg
-              className="w-3 h-3"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
-        </div>
+          />
+          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-xl bg-white shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-2 md:min-w-[220px] md:max-w-[calc(100vw-2rem)] md:rounded-xl md:border md:border-gray-200">
+            <div className="flex items-center justify-between border-b border-gray-100 py-1 pl-4 pr-1">
+              <span className="text-sm font-semibold text-gray-800">
+                {filter.label}
+              </span>
+              <button
+                type="button"
+                aria-label="Đóng bộ lọc"
+                onClick={() => setIsOpen(false)}
+                className="flex h-11 w-11 items-center justify-center rounded text-gray-500 transition-colors hover:text-gray-700"
+              >
+                <IoClose className="text-xl" />
+              </button>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto py-2">
+              {filter.options.map((option) => (
+                <label
+                  key={option.value}
+                  className="flex min-h-[44px] items-center gap-3 px-4 py-2 hover:bg-gray-50 cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedValues.includes(option.value)}
+                    onChange={() => onToggle(filter.key, option.value)}
+                    className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                  />
+                  <span className="text-sm text-gray-700">{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
@@ -172,28 +164,17 @@ function SortDropdown({ value, onChange }: SortDropdownProps) {
     <div className="relative" ref={dropdownRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-gray-800 text-white transition-all hover:bg-gray-700"
+        className="flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded bg-primary text-white transition-colors hover:bg-primary-light"
       >
         <span className="text-sm font-medium">{selectedLabel}</span>
-        <svg
-          className={`w-4 h-4 transition-transform ${
-            isOpen ? "rotate-180" : ""
-          }`}
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 9l-7 7-7-7"
-          />
-        </svg>
+        <IoChevronDown
+          aria-hidden
+          className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
       </button>
 
       {isOpen && (
-        <div className="absolute top-full right-0 mt-2 bg-gray-800 rounded-lg shadow-lg z-50 min-w-[180px] overflow-hidden">
+        <div className="absolute top-full right-0 mt-2 bg-primary rounded-xl shadow-lg z-50 min-w-[200px] max-w-[calc(100vw-2rem)] overflow-hidden">
           {sortOptions.map((option) => (
             <button
               key={option.value}
@@ -202,15 +183,17 @@ function SortDropdown({ value, onChange }: SortDropdownProps) {
                 setIsOpen(false);
               }}
               className={`
-                w-full text-left px-4 py-2.5 text-sm transition-colors
+                flex w-full min-h-[44px] items-center gap-2 text-left px-4 py-2.5 text-sm transition-colors
                 ${
                   value === option.value
-                    ? "text-white bg-gray-700"
-                    : "text-gray-300 hover:text-white hover:bg-gray-700"
+                    ? "text-white bg-primary-dark"
+                    : "text-white/80 hover:text-white hover:bg-primary-light"
                 }
               `}
             >
-              {value === option.value && <span className="mr-2">✓</span>}
+              {value === option.value && (
+                <IoCheckmark aria-hidden className="shrink-0" />
+              )}
               {option.label}
             </button>
           ))}
@@ -295,6 +278,19 @@ const Filter = ({ filters = [] }: FilterProps) => {
     [localFilterState, searchParams, pathname, replace]
   );
 
+  const handleClearAllFilters = useCallback(() => {
+    setLocalFilterState(
+      Object.fromEntries(filters.map((filter) => [filter.key, []]))
+    );
+
+    startTransition(() => {
+      const params = new URLSearchParams(searchParams);
+      filters.forEach((filter) => params.delete(filter.key));
+      params.delete("page");
+      replace(`${pathname}?${params.toString()}`);
+    });
+  }, [filters, searchParams, pathname, replace]);
+
   const handleSortChange = useCallback(
     (value: string) => {
       setLocalSort(value);
@@ -313,20 +309,60 @@ const Filter = ({ filters = [] }: FilterProps) => {
     [searchParams, pathname, replace]
   );
 
+  const selectedChips = useMemo(
+    () =>
+      filters.flatMap((filter) =>
+        (localFilterState[filter.key] || []).map((value) => ({
+          filterKey: filter.key,
+          value,
+          label:
+            filter.options.find((option) => option.value === value)?.label ??
+            value,
+        }))
+      ),
+    [filters, localFilterState]
+  );
+
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-      <div className="flex flex-wrap gap-3">
-        {filters.map((filter) => (
-          <FilterDropdown
-            key={filter.key}
-            filter={filter}
-            selectedValues={getSelectedValues(filter.key)}
-            onToggle={handleToggleFilter}
-            isPending={isPending}
-          />
-        ))}
+    <div className="mt-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-3">
+          {filters.map((filter) => (
+            <FilterDropdown
+              key={filter.key}
+              filter={filter}
+              selectedValues={getSelectedValues(filter.key)}
+              onToggle={handleToggleFilter}
+              isPending={isPending}
+            />
+          ))}
+        </div>
+        <SortDropdown value={localSort} onChange={handleSortChange} />
       </div>
-      <SortDropdown value={localSort} onChange={handleSortChange} />
+
+      {selectedChips.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {selectedChips.map((chip) => (
+            <button
+              key={`${chip.filterKey}-${chip.value}`}
+              type="button"
+              onClick={() => handleToggleFilter(chip.filterKey, chip.value)}
+              aria-label={`Bỏ lọc ${chip.label}`}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary/10 px-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/20 md:min-h-[36px]"
+            >
+              {chip.label}
+              <IoClose aria-hidden />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={handleClearAllFilters}
+            className="min-h-[44px] px-2 text-sm font-medium text-gray-500 underline-offset-2 transition-colors hover:text-primary hover:underline md:min-h-[36px]"
+          >
+            Xóa lọc
+          </button>
+        </div>
+      )}
     </div>
   );
 };

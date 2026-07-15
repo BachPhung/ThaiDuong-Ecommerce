@@ -13,6 +13,7 @@ import {
   IoTimeOutline,
 } from "react-icons/io5";
 import Breadcrumb from "@/components/ui/Breadcrumb";
+import Container from "@/components/ui/Container";
 import StoreMap from "@/components/ui/StoreMap";
 import { STORE } from "@/lib/storeInfo";
 
@@ -106,7 +107,7 @@ const ContactRow = ({
 );
 
 const ContactPage = () => (
-  <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 pb-16 md:pb-24">
+  <Container className="pb-16 md:pb-24">
     <Breadcrumb
       items={[{ label: "Trang chủ", href: "/" }, { label: "Liên hệ" }]}
       className="mt-10"
@@ -219,7 +220,7 @@ const ContactPage = () => (
         </div>
       </section>
     </div>
-  </div>
+  </Container>
 );
 
 export default ContactPage;

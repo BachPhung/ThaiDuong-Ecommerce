@@ -18,7 +18,9 @@ const config: Config = {
           "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
       },
       colors: {
-        beige: "rgba(240, 238, 232, .73)",
+        // Opaque header surface — translucency let page content bleed through
+        // the fixed navbar; use /NN opacity modifiers where a tint is needed.
+        beige: "#f0eee8",
         green: "#1a3e33",
         primary: {
           DEFAULT: "#2d5a41",

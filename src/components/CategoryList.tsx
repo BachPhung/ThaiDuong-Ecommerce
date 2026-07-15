@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { wixClientServer } from "@/lib/wixClientServer";
 import SectionHeading from "./ui/SectionHeading";
+import Container from "./ui/Container";
 
 type CategoryItem = {
   id: string;
@@ -146,11 +147,15 @@ const CategoryList = async () => {
   };
 
   return (
-    <section className="py-12 md:py-16 px-4 md:px-8 lg:px-16 max-w-[1400px] mx-auto">
-      <SectionHeading>DANH MỤC SẢN PHẨM</SectionHeading>
+    <section className="py-12 md:py-16">
+      <Container>
+        <SectionHeading>DANH MỤC SẢN PHẨM</SectionHeading>
 
-      {/* Category Grid */}
-      <div className="flex flex-col gap-4 md:gap-5">{renderCategoryGrid()}</div>
+        {/* Category Grid */}
+        <div className="flex flex-col gap-4 md:gap-5">
+          {renderCategoryGrid()}
+        </div>
+      </Container>
     </section>
   );
 };

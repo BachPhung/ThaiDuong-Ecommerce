@@ -1,14 +1,10 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { IoChevronDown } from "react-icons/io5";
-import { WixClientContext } from "@/context/wixContext";
-import { categories as categoriesModule } from "@wix/categories";
-
-type Sub = { id: string; name: string; slug: string };
-type Cat = { id: string; name: string; slug: string; subcategories: Sub[] };
+import { useCategories, StoreCategory } from "@/hooks/useCategories";
 
 const HOME_LINK = { name: "TRANG CHỦ", href: "/" };
 const CONTENT_LINKS = [
@@ -23,54 +19,14 @@ const inactive =
   "border-transparent text-primary hover:bg-primary/5 hover:text-primary-dark";
 
 const CategoryNav = () => {
-  const [categories, setCategories] = useState<Cat[]>([]);
-  const wixClient = useContext(WixClientContext);
+  const { categories } = useCategories();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeCategorySlug = pathname === "/list" ? searchParams.get("category") : null;
 
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const res = await wixClient.categories.searchCategories(
-          {},
-          { treeReference: { appNamespace: "@wix/stores" } }
-        );
-        const all = res.categories || [];
-        const childrenMap = new Map<string, Sub[]>();
-        all.forEach((cat: categoriesModule.Category) => {
-          const parentId = cat.parentCategory?._id;
-          if (parentId) {
-            const list = childrenMap.get(parentId) || [];
-            list.push({ id: cat._id || "", name: cat.name || "", slug: cat.slug || "" });
-            childrenMap.set(parentId, list);
-          }
-        });
-        const roots = all
-          .filter((cat: categoriesModule.Category) => !cat.parentCategory?._id)
-          .map((cat: categoriesModule.Category) => ({
-            id: cat._id || "",
-            name: cat.name || "",
-            slug: cat.slug || "",
-            subcategories: childrenMap.get(cat._id || "") || [],
-          }));
-        // "Tất cả sản phẩm" first
-        roots.sort((a, b) => {
-          if (a.name === "Tất cả sản phẩm") return -1;
-          if (b.name === "Tất cả sản phẩm") return 1;
-          return 0;
-        });
-        setCategories(roots);
-      } catch (error) {
-        console.error("Failed to fetch categories:", error);
-      }
-    };
-    fetchCategories();
-  }, [wixClient]);
-
   // A category is active if its slug or one of its subcategory slugs matches.
   const isCategoryActive = useMemo(
-    () => (cat: Cat) =>
+    () => (cat: StoreCategory) =>
       activeCategorySlug === cat.slug ||
       cat.subcategories.some((s) => s.slug === activeCategorySlug),
     [activeCategorySlug]

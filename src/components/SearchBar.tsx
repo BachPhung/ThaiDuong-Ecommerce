@@ -146,7 +146,7 @@ const SearchBar = () => {
     <div ref={containerRef} className="relative">
       <form
         role="search"
-        className="flex items-center border border-gray-300 rounded-sm overflow-hidden bg-white"
+        className="flex items-center border border-gray-300 rounded overflow-hidden bg-white"
         onSubmit={handleSubmit}
       >
         <input
@@ -185,7 +185,7 @@ const SearchBar = () => {
           id="search-suggestions"
           role="listbox"
           aria-label="Gợi ý sản phẩm"
-          className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg"
+          className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg"
         >
           {suggestions.map((item, index) => (
             <li key={item.id} role="option" aria-selected={index === activeIndex}>
