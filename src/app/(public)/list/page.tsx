@@ -9,6 +9,7 @@ import { generateDynamicFilters } from "@/lib/filterUtils";
 import { buildCategoryPath, categoryIdBySlug } from "@/lib/categoryPath";
 import { matchesSearch } from "@/lib/searchText";
 import { fetchAllProducts } from "@/lib/fetchAllProducts";
+import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { absoluteUrl } from "@/lib/siteConfig";
 import { products } from "@wix/stores";
@@ -113,10 +114,10 @@ const ListPage = async ({ searchParams }: { searchParams: any }) => {
     categorySlug
   );
 
-  const categoryProducts = await fetchCategoryProducts(
-    wixClient,
-    categoryId,
-    searchParams
+  // Overlay flash-sale prices BEFORE building filters and filtering, so the
+  // price filter sees the same price the customer sees on the card.
+  const categoryProducts = await applyFlashSaleOverlay(
+    await fetchCategoryProducts(wixClient, categoryId, searchParams)
   );
 
   const filterConfigs = generateDynamicFilters(categoryProducts);

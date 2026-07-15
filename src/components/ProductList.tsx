@@ -2,7 +2,11 @@ import { products } from "@wix/stores";
 import Pagination from "./Pagination";
 import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
-import { slugify } from "@/lib/filterUtils";
+import {
+  PRICE_FILTER_KEY,
+  productMatchesPriceRanges,
+  slugify,
+} from "@/lib/filterUtils";
 import { matchesSearch } from "@/lib/searchText";
 import { fetchAllProducts } from "@/lib/fetchAllProducts";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
@@ -22,17 +26,30 @@ function applyFilters(
     (key) => !["page", "sort", "name", "category", "type"].includes(key)
   );
 
+  // Keys we can actually filter on; anything else (stale bookmarked params
+  // like ?productType=…) is ignored instead of excluding every product.
+  const knownOptionKeys = new Set<string>();
+  for (const product of productsData) {
+    for (const option of product.productOptions || []) {
+      if (option.name) knownOptionKeys.add(slugify(option.name));
+    }
+  }
+
   for (const key of filterKeys) {
+    const isKnownKey =
+      key === PRICE_FILTER_KEY || key === "brand" || knownOptionKeys.has(key);
+    if (!isKnownKey) continue;
+
     const filterValues = searchParams[key]?.split(",") || [];
     if (filterValues.length === 0) continue;
 
     filtered = filtered.filter((product) => {
-      if (key === "brand" && product.brand) {
-        return filterValues.includes(slugify(product.brand));
+      if (key === PRICE_FILTER_KEY) {
+        return productMatchesPriceRanges(product, filterValues);
       }
 
-      if (key === "productType" && product.productType) {
-        return filterValues.includes(slugify(product.productType));
+      if (key === "brand" && product.brand) {
+        return filterValues.includes(slugify(product.brand));
       }
 
       if (product.productOptions) {

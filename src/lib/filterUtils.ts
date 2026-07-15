@@ -15,12 +15,79 @@ const filterFieldConfigs: FilterFieldConfig[] = [
     label: "Thương hiệu",
     getValue: (product) => product.brand || [],
   },
-  {
-    key: "productType",
-    label: "Loại sản phẩm",
-    getValue: (product) => product.productType,
-  },
 ];
+
+// ---- Price-range filter -----------------------------------------------------
+
+const PRICE_FILTER_KEY = "price";
+
+type PriceRange = {
+  value: string;
+  label: string;
+  min: number;
+  /** Exclusive upper bound; omitted for the open-ended top range. */
+  max?: number;
+};
+
+const PRICE_RANGES: PriceRange[] = [
+  { value: "0-1000000", label: "Dưới 1 triệu", min: 0, max: 1_000_000 },
+  {
+    value: "1000000-3000000",
+    label: "1 – 3 triệu",
+    min: 1_000_000,
+    max: 3_000_000,
+  },
+  {
+    value: "3000000-5000000",
+    label: "3 – 5 triệu",
+    min: 3_000_000,
+    max: 5_000_000,
+  },
+  {
+    value: "5000000-10000000",
+    label: "5 – 10 triệu",
+    min: 5_000_000,
+    max: 10_000_000,
+  },
+  { value: "10000000-", label: "Trên 10 triệu", min: 10_000_000 },
+];
+
+/** The price a customer sees: sale price when set, else the list price. */
+const displayPrice = (product: products.Product): number | null =>
+  product.price?.discountedPrice ?? product.price?.price ?? null;
+
+const isInRange = (price: number, range: PriceRange) =>
+  price >= range.min && (range.max == null || price < range.max);
+
+/**
+ * True when the product's display price falls inside any selected range.
+ * "Liên hệ" products (no price) never match a price filter.
+ */
+function productMatchesPriceRanges(
+  product: products.Product,
+  selectedValues: string[]
+): boolean {
+  const price = displayPrice(product);
+  if (price == null || price <= 0) return false;
+  return PRICE_RANGES.some(
+    (range) => selectedValues.includes(range.value) && isInRange(price, range)
+  );
+}
+
+/** Only ranges that actually contain products become filter options. */
+function buildPriceFilter(
+  productsData: products.Product[]
+): FilterConfig | null {
+  const options = PRICE_RANGES.filter((range) =>
+    productsData.some((product) => {
+      const price = displayPrice(product);
+      return price != null && price > 0 && isInRange(price, range);
+    })
+  ).map(({ value, label }) => ({ value, label }));
+
+  if (options.length === 0) return null;
+  return { key: PRICE_FILTER_KEY, label: "Khoảng giá", options };
+}
 
 function extractFilterOptions(
   products: products.Product[],
@@ -93,6 +160,9 @@ function extractProductOptionsAsFilters(
 
   const filters: FilterConfig[] = [];
   for (const [name, data] of Array.from(optionsMap.entries())) {
+    // A product option literally named "Price" would slugify to the reserved
+    // price-range filter key and silently break both filters — skip it.
+    if (slugify(name) === PRICE_FILTER_KEY) continue;
     if (data.values.size > 0) {
       filters.push({
         key: slugify(name),
@@ -123,10 +193,20 @@ function generateDynamicFilters(
     }
   }
 
+  const priceFilter = buildPriceFilter(productsData);
+  if (priceFilter) {
+    filters.push(priceFilter);
+  }
+
   const productOptionFilters = extractProductOptionsAsFilters(productsData);
   filters.push(...productOptionFilters);
 
   return filters;
 }
 
-export { generateDynamicFilters, slugify };
+export {
+  generateDynamicFilters,
+  productMatchesPriceRanges,
+  PRICE_FILTER_KEY,
+  slugify,
+};

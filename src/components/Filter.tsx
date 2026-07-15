@@ -9,7 +9,14 @@ import {
   useState,
   useTransition,
 } from "react";
-import { IoCheckmark, IoChevronDown, IoClose } from "react-icons/io5";
+import {
+  IoCheckmark,
+  IoChevronDown,
+  IoClose,
+  IoFilter,
+  IoSearch,
+} from "react-icons/io5";
+import { matchesSearch } from "@/lib/searchText";
 
 type FilterOption = {
   value: string;
@@ -36,27 +43,34 @@ const sortOptions: SortOption[] = [
   { value: "desc name", label: "Tên sản phẩm Z-A" },
 ];
 
-type FilterDropdownProps = {
-  filter: FilterConfig;
-  selectedValues: string[];
+type FilterPanelProps = {
+  filters: FilterConfig[];
+  selectedByKey: Record<string, string[]>;
   onToggle: (filterKey: string, value: string) => void;
   isPending?: boolean;
 };
 
-function FilterDropdown({
-  filter,
-  selectedValues,
+/**
+ * Single "Bộ lọc" entry point holding every filter group (brand, price,
+ * product options). A search box at the top narrows the options
+ * (diacritic-insensitive, same matcher as the site search) so long lists —
+ * e.g. many brands — stay pickable.
+ */
+function FilterPanel({
+  filters,
+  selectedByKey,
   onToggle,
   isPending,
-}: FilterDropdownProps) {
+}: FilterPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        panelRef.current &&
+        !panelRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
       }
@@ -65,25 +79,49 @@ function FilterDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const hasSelection = selectedValues.length > 0;
+  const totalSelected = filters.reduce(
+    (sum, filter) => sum + (selectedByKey[filter.key]?.length || 0),
+    0
+  );
+
+  // A group stays whole when its own label matches; otherwise only the
+  // options matching the query remain. Empty groups disappear.
+  const trimmedQuery = query.trim();
+  const visibleGroups = filters
+    .map((filter) => ({
+      filter,
+      options:
+        trimmedQuery && !matchesSearch(filter.label, trimmedQuery)
+          ? filter.options.filter((option) =>
+              matchesSearch(option.label, trimmedQuery)
+            )
+          : filter.options,
+    }))
+    .filter((group) => group.options.length > 0);
+
+  const toggleOpen = () => {
+    setIsOpen(!isOpen);
+    setQuery("");
+  };
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative" ref={panelRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggleOpen}
         className={`
           flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded border transition-all
           ${
-            hasSelection
+            totalSelected > 0
               ? "bg-primary text-white border-primary"
               : "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
           }
           ${isPending ? "opacity-70" : ""}
         `}
       >
+        <IoFilter aria-hidden />
         <span className="text-sm font-medium">
-          {filter.label}
-          {hasSelection && ` (${selectedValues.length})`}
+          Bộ lọc
+          {totalSelected > 0 && ` (${totalSelected})`}
         </span>
         <IoChevronDown
           aria-hidden
@@ -98,10 +136,10 @@ function FilterDropdown({
             className="fixed inset-0 z-40 bg-black/40 md:hidden"
             onClick={() => setIsOpen(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-xl bg-white shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-2 md:min-w-[220px] md:max-w-[calc(100vw-2rem)] md:rounded-xl md:border md:border-gray-200">
+          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-xl bg-white shadow-lg md:absolute md:inset-x-auto md:bottom-auto md:left-0 md:top-full md:mt-2 md:min-w-[280px] md:max-w-[calc(100vw-2rem)] md:rounded-xl md:border md:border-gray-200">
             <div className="flex items-center justify-between border-b border-gray-100 py-1 pl-4 pr-1">
               <span className="text-sm font-semibold text-gray-800">
-                {filter.label}
+                Bộ lọc
               </span>
               <button
                 type="button"
@@ -112,20 +150,51 @@ function FilterDropdown({
                 <IoClose className="text-xl" />
               </button>
             </div>
-            <div className="max-h-[60vh] overflow-y-auto py-2">
-              {filter.options.map((option) => (
-                <label
-                  key={option.value}
-                  className="flex min-h-[44px] items-center gap-3 px-4 py-2 hover:bg-gray-50 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedValues.includes(option.value)}
-                    onChange={() => onToggle(filter.key, option.value)}
-                    className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-                  />
-                  <span className="text-sm text-gray-700">{option.label}</span>
-                </label>
+
+            <div className="border-b border-gray-100 p-3">
+              <div className="flex items-center gap-2 rounded border border-gray-300 px-3 focus-within:border-primary">
+                <IoSearch aria-hidden className="shrink-0 text-gray-400" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Tìm nhanh trong bộ lọc…"
+                  aria-label="Tìm nhanh trong bộ lọc"
+                  className="min-h-[42px] w-full text-sm text-gray-700 outline-none placeholder:text-gray-400"
+                />
+              </div>
+            </div>
+
+            <div className="max-h-[50vh] overflow-y-auto py-2 md:max-h-[60vh]">
+              {visibleGroups.length === 0 && (
+                <p className="px-4 py-3 text-sm text-gray-500">
+                  Không tìm thấy bộ lọc phù hợp cho “{trimmedQuery}”
+                </p>
+              )}
+              {visibleGroups.map(({ filter, options }) => (
+                <div key={filter.key} className="py-1">
+                  <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    {filter.label}
+                  </p>
+                  {options.map((option) => (
+                    <label
+                      key={option.value}
+                      className="flex min-h-[44px] items-center gap-3 px-4 py-2 hover:bg-gray-50 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={(selectedByKey[filter.key] || []).includes(
+                          option.value
+                        )}
+                        onChange={() => onToggle(filter.key, option.value)}
+                        className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                      />
+                      <span className="text-sm text-gray-700">
+                        {option.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
               ))}
             </div>
           </div>
@@ -241,13 +310,6 @@ const Filter = ({ filters = [] }: FilterProps) => {
     setLocalSort(searchParams.get("sort") || "");
   }, [searchParams, filters]);
 
-  const getSelectedValues = useCallback(
-    (filterKey: string): string[] => {
-      return localFilterState[filterKey] || [];
-    },
-    [localFilterState]
-  );
-
   const handleToggleFilter = useCallback(
     (filterKey: string, value: string) => {
       const currentValues = localFilterState[filterKey] || [];
@@ -326,17 +388,16 @@ const Filter = ({ filters = [] }: FilterProps) => {
   return (
     <div className="mt-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-3">
-          {filters.map((filter) => (
-            <FilterDropdown
-              key={filter.key}
-              filter={filter}
-              selectedValues={getSelectedValues(filter.key)}
-              onToggle={handleToggleFilter}
-              isPending={isPending}
-            />
-          ))}
-        </div>
+        {filters.length > 0 ? (
+          <FilterPanel
+            filters={filters}
+            selectedByKey={localFilterState}
+            onToggle={handleToggleFilter}
+            isPending={isPending}
+          />
+        ) : (
+          <div />
+        )}
         <SortDropdown value={localSort} onChange={handleSortChange} />
       </div>
 
