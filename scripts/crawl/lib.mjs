@@ -1,6 +1,6 @@
 // Shared crawling helpers. No external deps beyond jsdom (already in the project).
-import { JSDOM } from "jsdom";
-import { mkdir, writeFile } from "node:fs/promises";
+import { JSDOM, VirtualConsole } from "jsdom";
+import { mkdir, writeFile, access } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import path from "node:path";
@@ -29,7 +29,37 @@ export const fetchText = async (url, { retries = 3, delay = 800 } = {}) => {
   throw new Error("unreachable");
 };
 
-export const parse = (html) => new JSDOM(html).window.document;
+// jsdom logs "Could not parse CSS stylesheet" for modern CSS it can't handle;
+// that noise is irrelevant to text/DOM extraction, so we silence it.
+const silentConsole = new VirtualConsole();
+export const parse = (html) =>
+  new JSDOM(html, { virtualConsole: silentConsole }).window.document;
+
+const NAMED_ENTITIES = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+
+/** Decode HTML entities that appear literally inside JSON-LD strings. */
+export const decodeEntities = (str) => {
+  if (!str) return str;
+  return str
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(parseInt(n, 10)))
+    .replace(/&([a-z]+);/gi, (m, name) => NAMED_ENTITIES[name.toLowerCase()] ?? m)
+    .trim();
+};
+
+/** Normalize schema.org image (string | {url} | array of either) to URLs. */
+export const toImageUrls = (image) => {
+  const one = (v) => (typeof v === "string" ? v : v && typeof v.url === "string" ? v.url : null);
+  const arr = Array.isArray(image) ? image : [image];
+  return arr.map(one).filter((u) => typeof u === "string" && u.length > 0);
+};
 
 /** All JSON-LD nodes flattened out of @graph wrappers. */
 export const jsonLdNodes = (doc) => {
@@ -80,23 +110,47 @@ export { slugify };
  */
 export const extractSpecs = (text) => {
   if (!text) return { specs: [], intro: "" };
-  const cleaned = text.replace(/\s+/g, " ").trim();
-  // Break on bullet-ish separators the suppliers use.
-  const segments = cleaned
-    .split(/\s[-–•?]\s|\n/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const decoded = decodeEntities(text.replace(/\s+/g, " ").trim());
+  // Runs of 2+ ALL-CAPS words are section headers ("THÔNG SỐ KỸ THUẬT",
+  // "ĐẶC ĐIỂM NỔI BẬT"); turn them into breaks so they don't bleed into a
+  // neighbouring label or value.
+  const cleaned = decoded.replace(
+    /(?:[\p{Lu}\p{Lt}][\p{Lu}\p{Lt}\d]*(?:\s+|$)){2,}/gu,
+    "\n"
+  );
   const specs = [];
-  const prose = [];
-  for (const seg of segments) {
-    const m = seg.match(/^([^:]{2,40}?)\s*[:：]\s*(.+)$/);
-    if (m && m[2].length <= 120) {
-      specs.push({ label: m[1].trim(), value: m[2].trim() });
+  const seen = new Set();
+  // Contact / marketing lines that look like specs but aren't (common on Huge).
+  const junk =
+    /liên hệ|hotline|email|địa chỉ|điện thoại|số điện|website|trang web|@|showroom|germany standard|thông tin sản phẩm|tên sản phẩm/i;
+  // Product codes (H-STE28, KS8043U) captured as a label are not real specs.
+  const codeLabel = /^[A-Za-z]{1,4}-?[A-Za-z]*\d{2,}[A-Za-z]*$/;
+  const add = (labelRaw, valueRaw) => {
+    const label = labelRaw.trim();
+    const value = valueRaw.trim();
+    const key = label.toLowerCase();
+    if (junk.test(label) || junk.test(value) || codeLabel.test(label)) return;
+    if (label.length >= 2 && label.length <= 40 && value && value.length <= 120 && !seen.has(key)) {
+      seen.add(key);
+      specs.push({ label, value });
+    }
+  };
+  // A value runs until the next capitalized "Label:" begins, or the segment ends.
+  const glued = /([\p{Lu}\p{Lt}][^:：]{1,34}?)\s*[:：]\s*(.+?)(?=\s+[\p{Lu}\p{Lt}][^:：]{0,34}?\s*[:：]|$)/gu;
+  for (const seg of cleaned.split(/\s[-–•*?]\s|\n/)) {
+    const s = seg.trim();
+    const colons = (s.match(/[:：]/g) || []).length;
+    if (colons === 0) continue;
+    if (colons === 1) {
+      // Clean single "label: value" pair.
+      const m = s.match(/^([^:：]{2,40}?)\s*[:：]\s*(.+)$/);
+      if (m) add(m[1], m[2]);
     } else {
-      prose.push(seg);
+      // Several specs glued into one segment with no separator.
+      for (const m of s.matchAll(glued)) add(m[1], m[2]);
     }
   }
-  return { specs, intro: prose.join(". ").slice(0, 500) };
+  return { specs, intro: "" };
 };
 
 /** Download images into <destDir>/<slug>/ and return local relative paths. */
@@ -106,10 +160,19 @@ export const downloadImages = async (urls, destDir, slug) => {
   const saved = [];
   let i = 0;
   for (const url of urls) {
+    if (typeof url !== "string" || !url) continue;
     i++;
     const ext = (url.split("?")[0].match(/\.(jpe?g|png|webp|gif)$/i)?.[1] || "jpg").toLowerCase();
     const file = path.join(dir, `${i}.${ext}`);
     try {
+      // Idempotent: keep an already-downloaded image so re-runs stay cheap.
+      try {
+        await access(file);
+        saved.push(path.relative(destDir, file));
+        continue;
+      } catch {
+        /* not downloaded yet */
+      }
       const res = await fetch(url, {
         headers: { "User-Agent": UA },
         signal: AbortSignal.timeout(30000),
