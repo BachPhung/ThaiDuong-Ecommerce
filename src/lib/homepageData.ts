@@ -43,9 +43,19 @@ async function buildRailsBase(): Promise<HomepageRailData[]> {
       }
     })
   );
-  return data.filter(
+  const built = data.filter(
     (rail): rail is HomepageRailData => !!rail && rail.products.length > 0
   );
+
+  // If the config had visible rails but every one came back empty, the fetch
+  // failed transiently (e.g. a Wix hiccup). Throwing here stops `cached()` from
+  // storing the empty result — otherwise a single bad cold build would serve a
+  // product-less homepage for the whole TTL. The next request rebuilds instead.
+  // (Zero visible rails is a legitimate empty state and returns normally.)
+  if (rails.length > 0 && built.length === 0) {
+    throw new Error("all homepage rails failed to build");
+  }
+  return built;
 }
 
 /**
