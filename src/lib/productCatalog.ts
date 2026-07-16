@@ -101,15 +101,17 @@ const publicClient = () =>
   });
 
 /**
- * Every product, drained once and cached at the edge. Wrapped in React `cache`
- * so multiple callers in one render (department cards + each rail) share a
- * single fetch/parse instead of re-parsing the multi-MB snapshot per call.
+ * Every product, drained from Wix. Deduped per request via React `cache`, but
+ * intentionally NOT stored in the edge cache: caching the whole catalogue as a
+ * single multi-MB JSON blob meant every request re-parsed it in one shot, which
+ * exceeded Cloudflare Workers' per-request CPU limit (503s). Draining spreads
+ * the parse across ~8 small paged responses, which stays within budget.
+ * Only used by /list and the search index (both need the full set); the
+ * homepage no longer touches this.
  */
 export const getCatalogSnapshot = reactCache(
   (): Promise<products.Product[]> =>
-    cached("catalog-snapshot", () =>
-      fetchAllProducts(publicClient().products.queryProducts())
-    )
+    fetchAllProducts(publicClient().products.queryProducts())
 );
 
 export type StoreCategoryLite = {
@@ -138,33 +140,46 @@ export const getCategoriesList = reactCache((): Promise<StoreCategoryLite[]> =>
 
 /**
  * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
- * the collection, up to `limit`. An unknown/empty slug falls back to the whole
- * catalogue (used for a "featured"-style rail). Reads only cached sources.
+ * the collection, up to `limit`.
+ *
+ * Fetches ONLY the ~`limit` products it will render — it never loads or parses
+ * the full catalogue. Loading the whole catalogue here (and parsing the multi-MB
+ * cached blob) blew Cloudflare's per-request CPU limit and took the homepage
+ * down. An unknown/empty slug falls back to the newest `limit` products.
  */
 export async function getCollectionProducts(
   slug: string,
   limit: number,
   pinnedIds: string[] = []
 ): Promise<products.Product[]> {
-  const [cats, snapshot] = await Promise.all([
-    getCategoriesList(),
-    getCatalogSnapshot(),
-  ]);
-  const byId = new Map(snapshot.map((p) => [p._id ?? "", p]));
-  const pinned = pinnedIds
-    .map((id) => byId.get(id))
-    .filter((p): p is products.Product => Boolean(p));
-
+  const client = publicClient();
+  const cats = await getCategoriesList();
   const category = cats.find((c) => c.slug === slug);
-  let pool = snapshot;
+
+  let candidateIds: string[];
   if (category) {
-    const ids = new Set(await getCategoryItemIds(category.id));
-    pool = snapshot.filter((p) => ids.has(p._id ?? ""));
+    candidateIds = await getCategoryItemIds(category.id);
+  } else {
+    const res = await client.products.queryProducts().limit(limit).find();
+    candidateIds = res.items.map((p) => p._id ?? "").filter(Boolean);
   }
 
-  const pinnedSet = new Set(pinnedIds);
-  const rest = pool.filter((p) => !pinnedSet.has(p._id ?? ""));
-  return [...pinned, ...rest].slice(0, limit);
+  const seen = new Set<string>();
+  const orderedIds = [...pinnedIds, ...candidateIds]
+    .filter((id) => id && !seen.has(id) && (seen.add(id), true))
+    .slice(0, limit);
+  if (orderedIds.length === 0) return [];
+
+  // Fetch only the handful of products actually shown.
+  const res = await client.products
+    .queryProducts()
+    .hasSome("_id", orderedIds)
+    .limit(orderedIds.length)
+    .find();
+  const byId = new Map(res.items.map((p) => [p._id ?? "", p]));
+  return orderedIds
+    .map((id) => byId.get(id))
+    .filter((p): p is products.Product => Boolean(p));
 }
 
 /** First `limit` products (e.g. the homepage carousel) — a single query. */
