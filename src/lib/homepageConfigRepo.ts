@@ -51,11 +51,16 @@ async function ensureCollection(client: Client): Promise<void> {
   }
 }
 
-/** Read the saved config, or DEFAULT_HOMEPAGE_CONFIG when missing/invalid. */
+/**
+ * Read the saved config, or DEFAULT_HOMEPAGE_CONFIG when missing/invalid.
+ * Deliberately does NOT create the collection — that would run an admin write
+ * (createDataCollection) on every public homepage render. If the collection
+ * doesn't exist yet the query throws and we fall back to the default; the
+ * collection is created lazily by the first admin save instead.
+ */
 export async function getHomepageConfig(): Promise<HomepageConfig> {
   try {
     const client = wixClientAdmin();
-    await ensureCollection(client);
     const res = await client.items
       .query(COLLECTION_ID)
       .eq("_id", SINGLETON_ID)

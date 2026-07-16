@@ -6,7 +6,7 @@ import { ADMIN_COOKIE_NAME, verifySessionToken } from "@/lib/adminAuth";
 import { homepageConfigSchema, type HomepageConfig } from "@/lib/homepageRails";
 import { saveHomepageConfig } from "@/lib/homepageConfigRepo";
 import { purgeCache } from "@/lib/productCatalog";
-import { HOMEPAGE_CONFIG_CACHE_KEY } from "@/lib/homepageData";
+import { HOMEPAGE_RAILS_CACHE_KEY } from "@/lib/homepageData";
 import type { ActionResult } from "./types";
 
 async function requireAdmin(): Promise<void> {
@@ -37,7 +37,7 @@ export async function saveHomepageConfigAction(
       };
     }
     await saveHomepageConfig(parsed.data);
-    await purgeCache([HOMEPAGE_CONFIG_CACHE_KEY]);
+    await purgeCache([HOMEPAGE_RAILS_CACHE_KEY]);
     revalidatePath("/");
     return { success: true, data: undefined };
   } catch (e) {

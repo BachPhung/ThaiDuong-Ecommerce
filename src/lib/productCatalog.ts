@@ -217,5 +217,6 @@ export async function purgeCatalogCache(): Promise<void> {
     "categories-list",
     "featured-12",
     "featured-20",
+    "homepage-rails",
   ]);
 }
