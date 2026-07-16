@@ -5,19 +5,22 @@ import { IoAddOutline, IoLayersOutline, IoSearchOutline } from "react-icons/io5"
 import Button from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
-import { Checkbox, Input } from "@/components/ui/Field";
+import { Checkbox, Input, Select } from "@/components/ui/Field";
 import Price from "@/components/ui/Price";
 import { useToast } from "@/components/ui/Toast";
 import ProductDrawerForm from "@/components/admin/ProductDrawerForm";
 import BulkAddGrid from "@/components/admin/BulkAddGrid";
 import BulkEditDrawer from "@/components/admin/BulkEditDrawer";
 import SelectionBar from "@/components/admin/SelectionBar";
+import TablePager from "@/components/admin/TablePager";
 import {
   bulkDeleteProductsAction,
   deleteProductAction,
   listProductsAction,
 } from "@/app/admin/actions";
 import type { AdminProduct, CategoryOption } from "@/app/admin/types";
+
+const PAGE_SIZE = 50;
 
 const ProductsClient = ({
   initialProducts,
@@ -28,6 +31,8 @@ const ProductsClient = ({
 }) => {
   const [products, setProducts] = useState(initialProducts);
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [page, setPage] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
@@ -39,6 +44,7 @@ const ProductsClient = ({
   // Shift-click anchor tracked by product id so a changed search filter
   // can't silently move the anchor onto a different row.
   const lastToggledIdRef = useRef<string | null>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
   const [isPending, startTransition] = useTransition();
   const toast = useToast();
 
@@ -68,11 +74,56 @@ const ProductsClient = ({
       }
     });
 
-  const filtered = search.trim()
-    ? products.filter((p) =>
-        p.name.toLowerCase().includes(search.trim().toLowerCase())
-      )
-    : products;
+  // Category dropdown: only categories that actually have products, with counts.
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products)
+      for (const id of p.categoryIds)
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+    return counts;
+  }, [products]);
+
+  const categoryOptions = useMemo(
+    () =>
+      categories
+        .filter((c) => (categoryCounts.get(c.id) ?? 0) > 0)
+        .sort((a, b) => a.name.localeCompare(b.name, "vi")),
+    [categories, categoryCounts]
+  );
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter(
+      (p) =>
+        (!q || p.name.toLowerCase().includes(q)) &&
+        (!categoryFilter || p.categoryIds.includes(categoryFilter))
+    );
+  }, [products, search, categoryFilter]);
+
+  // Pagination is derived; `safePage` clamps a stale page (after a delete,
+  // refresh, or narrowing filter) so the table never renders a blank page.
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(pageStart, pageStart + PAGE_SIZE);
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
+
+  // Changing a filter jumps back to the first page of the new result set.
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+  const changeCategory = (value: string) => {
+    setCategoryFilter(value);
+    setPage(1);
+  };
+  const goToPage = (next: number) => {
+    setPage(next);
+    tableRef.current?.scrollIntoView({ block: "start" });
+  };
 
   const selectedInFiltered = filtered.filter((p) => selected.has(p.id)).length;
   const allFilteredSelected =
@@ -190,10 +241,23 @@ const ProductsClient = ({
             <Input
               placeholder="Tìm theo tên…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => changeSearch(e.target.value)}
               className="pl-9"
             />
           </div>
+          <Select
+            aria-label="Lọc theo danh mục"
+            value={categoryFilter}
+            onChange={(e) => changeCategory(e.target.value)}
+            className="w-auto min-w-[11rem]"
+          >
+            <option value="">Tất cả danh mục ({products.length})</option>
+            {categoryOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({categoryCounts.get(c.id)})
+              </option>
+            ))}
+          </Select>
           <Button variant="secondary" onClick={() => setBulkOpen(true)}>
             <IoLayersOutline /> Thêm nhiều
           </Button>
@@ -203,14 +267,17 @@ const ProductsClient = ({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+      <div
+        ref={tableRef}
+        className="scroll-mt-4 overflow-hidden rounded-xl border border-stone-200 bg-white"
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="w-10 px-4 py-3">
                   <Checkbox
-                    aria-label="Chọn tất cả sản phẩm đang hiển thị"
+                    aria-label="Chọn tất cả sản phẩm trong kết quả lọc"
                     checked={allFilteredSelected}
                     indeterminate={selectedInFiltered > 0 && !allFilteredSelected}
                     disabled={filtered.length === 0}
@@ -233,7 +300,7 @@ const ProductsClient = ({
                   </td>
                 </tr>
               )}
-              {filtered.map((p, index) => (
+              {pageItems.map((p, localIndex) => (
                 <tr
                   key={p.id}
                   className={
@@ -246,7 +313,7 @@ const ProductsClient = ({
                     <Checkbox
                       aria-label={`Chọn ${p.name}`}
                       checked={selected.has(p.id)}
-                      onClick={(e) => onRowCheckboxClick(e, index)}
+                      onClick={(e) => onRowCheckboxClick(e, pageStart + localIndex)}
                       readOnly
                     />
                   </td>
@@ -257,6 +324,8 @@ const ProductsClient = ({
                         <img
                           src={p.imageUrl}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
                       )}
@@ -340,6 +409,13 @@ const ProductsClient = ({
             <Spinner /> Đang tải lại…
           </div>
         )}
+        <TablePager
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={goToPage}
+        />
       </div>
 
       <SelectionBar
