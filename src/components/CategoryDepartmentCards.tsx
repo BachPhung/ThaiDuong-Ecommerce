@@ -35,10 +35,17 @@ function countByGroup(
 }
 
 const CategoryDepartmentCards = async () => {
-  const [categories, snapshot] = await Promise.all([
-    getCategoriesList(),
-    getCatalogSnapshot(),
-  ]);
+  let categories: Awaited<ReturnType<typeof getCategoriesList>>;
+  let snapshot: Awaited<ReturnType<typeof getCatalogSnapshot>>;
+  try {
+    [categories, snapshot] = await Promise.all([
+      getCategoriesList(),
+      getCatalogSnapshot(),
+    ]);
+  } catch (e) {
+    console.error("[homepage] category cards failed:", e);
+    return null;
+  }
 
   const groups = resolveCategoryGroups(categories).filter(
     (g) => g.categories.length > 0

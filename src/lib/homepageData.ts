@@ -23,22 +23,39 @@ export type HomepageRailData = {
  * falling back to DEFAULT_HOMEPAGE_CONFIG inside getHomepageConfig().
  */
 export async function getHomepageRailsData(): Promise<HomepageRailData[]> {
-  const config = await cached(HOMEPAGE_CONFIG_CACHE_KEY, getHomepageConfig, 60);
-  const rails = visibleRails(config);
-  const data = await Promise.all(
-    rails.map(async (rail) => {
-      const items = await getCollectionProducts(
-        rail.collectionSlug,
-        rail.maxItems,
-        rail.pinnedProductIds
-      );
-      return {
-        id: rail.id,
-        title: rail.title,
-        href: `/list?category=${encodeURIComponent(rail.collectionSlug)}`,
-        products: await applyFlashSaleOverlay(items),
-      };
-    })
-  );
-  return data.filter((rail) => rail.products.length > 0);
+  try {
+    const config = await cached(
+      HOMEPAGE_CONFIG_CACHE_KEY,
+      getHomepageConfig,
+      60
+    );
+    const rails = visibleRails(config);
+    const data = await Promise.all(
+      rails.map(async (rail): Promise<HomepageRailData | null> => {
+        try {
+          const items = await getCollectionProducts(
+            rail.collectionSlug,
+            rail.maxItems,
+            rail.pinnedProductIds
+          );
+          return {
+            id: rail.id,
+            title: rail.title,
+            href: `/list?category=${encodeURIComponent(rail.collectionSlug)}`,
+            products: await applyFlashSaleOverlay(items),
+          };
+        } catch (e) {
+          console.error("[homepage] rail failed:", rail.id, e);
+          return null;
+        }
+      })
+    );
+    return data.filter(
+      (rail): rail is HomepageRailData => !!rail && rail.products.length > 0
+    );
+  } catch (e) {
+    // Never let the homepage crash over rails — degrade to no rails.
+    console.error("[homepage] rails load failed:", e);
+    return [];
+  }
 }

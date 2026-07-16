@@ -1,3 +1,4 @@
+import { cache as reactCache } from "react";
 import { OAuthStrategy, TokenRole, createClient } from "@wix/sdk";
 import { products } from "@wix/stores";
 import { categories } from "@wix/categories";
@@ -99,11 +100,17 @@ const publicClient = () =>
     }),
   });
 
-/** Every product, drained once and cached at the edge. */
-export const getCatalogSnapshot = (): Promise<products.Product[]> =>
-  cached("catalog-snapshot", () =>
-    fetchAllProducts(publicClient().products.queryProducts())
-  );
+/**
+ * Every product, drained once and cached at the edge. Wrapped in React `cache`
+ * so multiple callers in one render (department cards + each rail) share a
+ * single fetch/parse instead of re-parsing the multi-MB snapshot per call.
+ */
+export const getCatalogSnapshot = reactCache(
+  (): Promise<products.Product[]> =>
+    cached("catalog-snapshot", () =>
+      fetchAllProducts(publicClient().products.queryProducts())
+    )
+);
 
 export type StoreCategoryLite = {
   id: string;
@@ -112,8 +119,9 @@ export type StoreCategoryLite = {
   parentId: string | null;
 };
 
-/** Flat list of store categories (id/name/slug/parent), cached at the edge. */
-export const getCategoriesList = (): Promise<StoreCategoryLite[]> =>
+/** Flat list of store categories (id/name/slug/parent), cached at the edge
+ *  (and deduped per render via React cache). */
+export const getCategoriesList = reactCache((): Promise<StoreCategoryLite[]> =>
   cached("categories-list", async () => {
     const res = await publicClient().categories.searchCategories(
       {},
@@ -125,7 +133,8 @@ export const getCategoriesList = (): Promise<StoreCategoryLite[]> =>
       slug: c.slug ?? "",
       parentId: c.parentCategory?._id ?? null,
     }));
-  });
+  })
+);
 
 /**
  * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
