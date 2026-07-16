@@ -101,17 +101,16 @@ const publicClient = () =>
   });
 
 /**
- * Every product, drained from Wix. Deduped per request via React `cache`, but
- * intentionally NOT stored in the edge cache: caching the whole catalogue as a
- * single multi-MB JSON blob meant every request re-parsed it in one shot, which
- * exceeded Cloudflare Workers' per-request CPU limit (503s). Draining spreads
- * the parse across ~8 small paged responses, which stays within budget.
- * Only used by /list and the search index (both need the full set); the
- * homepage no longer touches this.
+ * Every product, edge-cached (24h) and deduped per request via React `cache`.
+ * Used by /list and the search index (both need the full set). A single warm
+ * cache read here is within the Worker budget — the 503 regression came from the
+ * homepage reading this ~5×/request; the homepage no longer touches it at all.
  */
 export const getCatalogSnapshot = reactCache(
   (): Promise<products.Product[]> =>
-    fetchAllProducts(publicClient().products.queryProducts())
+    cached("catalog-snapshot", () =>
+      fetchAllProducts(publicClient().products.queryProducts())
+    )
 );
 
 export type StoreCategoryLite = {
