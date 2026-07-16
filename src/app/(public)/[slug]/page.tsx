@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Metadata } from "next";
+import { IoCall, IoCheckmark, IoChatbubbleEllipsesOutline } from "react-icons/io5";
 import CustomizeProducts from "@/components/CustomizeProducts";
 import ProductImages from "@/components/ProductImages";
 import Price from "@/components/ui/Price";
@@ -11,6 +12,23 @@ import Breadcrumb, { Crumb } from "@/components/ui/Breadcrumb";
 import Container from "@/components/ui/Container";
 import { buildCategoryPath, pickProductCategoryId } from "@/lib/categoryPath";
 import { BASE_URL } from "@/lib/siteConfig";
+import { STORE } from "@/lib/storeInfo";
+import { parseProductDescription } from "@/lib/parseProductDescription";
+
+/** Render a lead paragraph with any parenthetical phrase emphasised. */
+function renderLead(lead: string) {
+  return lead.split(/(\([^)]+\))/g).map((part, i) =>
+    part.startsWith("(") && part.endsWith(")") ? (
+      <strong key={i} className="font-semibold text-stone-900">
+        {part}
+      </strong>
+    ) : (
+      part
+    )
+  );
+}
+
+const TRUST_POINTS = ["Bảo hành chính hãng", "Giao lắp tận nơi", "Xem mẫu tại cửa hàng"];
 
 export const runtime = "edge";
 
@@ -211,6 +229,13 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
       : {}),
   };
 
+  // Parse the free-text/HTML description into lead + features + specs regions.
+  const { lead, features, specs } = parseProductDescription(
+    product.description || ""
+  );
+  const phone = STORE.phones[0];
+  const zaloUrl = `https://zalo.me/${phone.tel.replace("+84", "0").replace(/\D/g, "")}`;
+
   return (
     <div className="min-h-screen bg-stone-100">
       <script
@@ -228,32 +253,48 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
             />
           </div>
 
-          {/* TEXTS */}
-          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-6 bg-white rounded-xl border border-stone-200 shadow-sm p-6 md:p-8">
+          {/* INFO COLUMN */}
+          <div className="w-full lg:w-[40%] xl:w-[35%] flex flex-col gap-5 bg-white rounded-xl border border-stone-200 shadow-sm p-6 md:p-8">
+            {/* Title + meta */}
             <div>
-              <h1 className="text-3xl lg:text-4xl font-serif text-gray-900 mb-3">
+              <h1 className="font-serif text-3xl md:text-4xl font-semibold text-green">
                 {product.name}
               </h1>
-              {product.description && (
-                <div
-                  className="text-gray-600 leading-relaxed prose prose-sm max-w-none"
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeHtml(product.description),
-                  }}
-                />
+              {(sku || product.brand) && (
+                <p className="mt-2 text-sm text-stone-500">
+                  {sku && (
+                    <>
+                      Mã SP: <span className="text-stone-700">{sku}</span>
+                    </>
+                  )}
+                  {sku && product.brand && " · "}
+                  {product.brand && (
+                    <>
+                      Thương hiệu:{" "}
+                      <span className="font-medium text-primary">
+                        {product.brand}
+                      </span>
+                    </>
+                  )}
+                </p>
               )}
             </div>
 
-            <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />
-
-            {/* Price */}
-            <div className="bg-stone-50 rounded-xl p-5 border border-stone-100">
-              <Price
-                price={pricedProduct.price?.price}
-                discountedPrice={pricedProduct.price?.discountedPrice}
-                size="lg"
-                showDiscountBadge
-              />
+            {/* Price block */}
+            <div className="rounded-xl border border-primary/20 bg-primary/[0.06] px-5 py-4">
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <Price
+                  price={pricedProduct.price?.price}
+                  discountedPrice={pricedProduct.price?.discountedPrice}
+                  size="lg"
+                  showDiscountBadge
+                />
+                {!!pricedProduct.price?.price && !isOutOfStock && (
+                  <span className="text-xs text-stone-500">
+                    Liên hệ để có giá tốt nhất
+                  </span>
+                )}
+              </div>
               {isOutOfStock && (
                 <p className="mt-3 w-max rounded-full bg-red-600 px-3 py-1 text-sm font-semibold text-white">
                   Hết hàng
@@ -261,35 +302,107 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
               )}
             </div>
 
-            <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />
+            {/* Lead paragraph */}
+            {lead && (
+              <p className="text-[15px] leading-relaxed text-stone-700">
+                {renderLead(lead)}
+              </p>
+            )}
 
-            {/* Product Options — only for products that actually have
-                selectable options; the default single variant has none and
-                stock status is already shown next to the price. */}
+            {/* Feature list */}
+            {features.length > 0 && (
+              <ul className="flex flex-col gap-3">
+                {features.map((feature, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span
+                      aria-hidden
+                      className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-primary/10"
+                    >
+                      <IoCheckmark className="text-sm text-primary" />
+                    </span>
+                    <span className="text-sm leading-normal text-stone-700">
+                      {feature}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* Spec table */}
+            {specs.length > 0 && (
+              <div className="overflow-hidden rounded-xl border border-stone-200">
+                <div className="bg-beige px-4 py-2.5 text-xs font-bold tracking-wider text-primary">
+                  THÔNG SỐ KỸ THUẬT
+                </div>
+                {specs.map((spec, i) => (
+                  <div
+                    key={i}
+                    className="grid grid-cols-[110px_1fr] border-t border-stone-200 sm:grid-cols-[150px_1fr]"
+                  >
+                    <div className="bg-stone-50 px-4 py-2.5 text-sm text-stone-500">
+                      {spec.label}
+                    </div>
+                    <div className="px-4 py-2.5 text-sm font-medium text-stone-800">
+                      {spec.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Product options — only when the product actually has selectable
+                variants; the default single variant has none. */}
             {product.variants &&
               product.productOptions &&
               product.productOptions.length > 0 && (
-              <>
                 <CustomizeProducts
                   productId={product._id!}
                   variants={product.variants}
                   productOptions={product.productOptions}
                 />
-                <div className="h-px bg-gradient-to-r from-primary/30 via-primary/10 to-transparent" />
-              </>
-            )}
+              )}
 
-            {/* Additional Info Sections */}
+            {/* CTA row */}
+            <div className="mt-1">
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <a
+                  href={`tel:${phone.tel}`}
+                  className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-md bg-primary px-6 font-semibold text-white transition-colors hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  <IoCall aria-hidden className="text-lg" />
+                  Gọi tư vấn: {phone.display}
+                </a>
+                <a
+                  href={zaloUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md border border-primary px-6 font-semibold text-primary transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                  <IoChatbubbleEllipsesOutline aria-hidden className="text-lg" />
+                  Chat Zalo
+                </a>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-stone-500">
+                {TRUST_POINTS.map((point) => (
+                  <span key={point} className="inline-flex items-center gap-1">
+                    <IoCheckmark aria-hidden className="text-primary" />
+                    {point}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Additional info sections (rarely present) */}
             {product.additionalInfoSections &&
               product.additionalInfoSections.length > 0 && (
-                <div className="space-y-6">
+                <div className="space-y-6 border-t border-stone-200 pt-5">
                   {product.additionalInfoSections.map((section: any) => (
                     <div key={section.title}>
-                      <h4 className="font-medium text-gray-800 mb-2">
+                      <h4 className="mb-2 font-medium text-gray-800">
                         {section.title}
                       </h4>
                       <div
-                        className="text-gray-600 text-sm leading-relaxed prose prose-sm max-w-none"
+                        className="prose prose-sm max-w-none text-sm leading-relaxed text-gray-600"
                         dangerouslySetInnerHTML={{
                           __html: sanitizeHtml(section.description || ""),
                         }}
