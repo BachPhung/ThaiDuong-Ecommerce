@@ -1,7 +1,8 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
+import { purgeCatalogCache } from "@/lib/productCatalog";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { productsV3 } from "@wix/stores";
@@ -259,10 +260,10 @@ async function assignCategories(
   }
 }
 
-function revalidateStorefront(): void {
-  // Bust the cached catalogue snapshot (see src/lib/productCatalog.ts) so admin
-  // edits appear immediately instead of after the 5-minute TTL.
-  revalidateTag("catalog");
+async function revalidateStorefront(): Promise<void> {
+  // Purge the edge-cached catalogue snapshot (see src/lib/productCatalog.ts) so
+  // admin edits show up without waiting for the 24h TTL.
+  await purgeCatalogCache();
   revalidatePath("/list");
   revalidatePath("/");
 }
@@ -387,7 +388,7 @@ export async function createProductAction(
     const parsed = productSchema.parse(input);
     const client = wixClientAdmin();
     const id = await createOneProduct(client, parsed);
-    revalidateStorefront();
+    await revalidateStorefront();
     return { success: true, data: { id } };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -455,7 +456,7 @@ export async function updateProductAction(
       .filter(Boolean);
     await assignCategories(client, id, parsed.categoryIds, currentCats);
 
-    revalidateStorefront();
+    await revalidateStorefront();
     return { success: true, data: { id } };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -469,7 +470,7 @@ export async function deleteProductAction(
     await requireAdmin();
     const client = wixClientAdmin();
     await client.productsV3.deleteProduct(id);
-    revalidateStorefront();
+    await revalidateStorefront();
     return { success: true, data: undefined };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -505,7 +506,7 @@ export async function bulkCreateProductsAction(
       results.push(...settled);
     }
 
-    revalidateStorefront();
+    await revalidateStorefront();
     return { success: true, data: results };
   } catch (e) {
     return { success: false, error: (e as Error).message };
@@ -541,7 +542,7 @@ export async function bulkDeleteProductsAction(
       }
     }
 
-    revalidateStorefront();
+    await revalidateStorefront();
     return {
       success: true,
       data: {
@@ -649,7 +650,7 @@ export async function bulkEditProductsAction(
       );
     }
 
-    revalidateStorefront();
+    await revalidateStorefront();
     return {
       success: true,
       data: {

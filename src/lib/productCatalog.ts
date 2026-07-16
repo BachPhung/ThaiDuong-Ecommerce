@@ -1,24 +1,79 @@
 import { OAuthStrategy, TokenRole, createClient } from "@wix/sdk";
 import { products } from "@wix/stores";
 import { categories } from "@wix/categories";
-import { unstable_cache } from "next/cache";
 import { fetchAllProducts } from "./fetchAllProducts";
+import { BASE_URL } from "./siteConfig";
 
 /**
  * Cached, read-only product catalogue.
  *
  * The storefront filters/sorts/paginates in JS, so it needs the full product
- * set — draining it (≈8 Wix round-trips for ~700 products) on every request was
- * the main cause of slow first loads. Product/category data is identical for
- * every visitor, so it is safe to cache across requests.
+ * set — draining it (several Wix round-trips for ~700 products) on every
+ * request was the main cause of slow first loads.
  *
- * These helpers deliberately use a cookie-less client: `unstable_cache` must not
- * read per-request state (cookies/headers), and the public catalogue does not
- * depend on the visitor token anyway.
+ * We cache the drained result in Cloudflare's edge cache (`caches.default`),
+ * which — unlike Next's `unstable_cache` — actually persists across requests on
+ * Cloudflare Pages (no adapter/KV needed). The cache is per-datacenter; product
+ * edits invalidate it via `purgeCatalogCache()` (called from admin writes).
+ *
+ * A cookie-less client is used because the public catalogue is identical for
+ * every visitor and safe to share.
  */
 
-const CATALOG_TTL_SECONDS = 300; // 5 minutes
-const CATALOG_TAG = "catalog";
+// 24h: products change ~once/day and admin writes purge the cache, so the TTL is
+// just a safety-net upper bound, not the freshness mechanism.
+const CATALOG_TTL_SECONDS = 86400;
+
+declare global {
+  // Cloudflare's edge cache extends the standard CacheStorage with `default`.
+  interface CacheStorage {
+    readonly default?: Cache;
+  }
+}
+
+/** The Cloudflare edge cache, or undefined in Node/local dev. */
+const edgeCache = (): Cache | undefined =>
+  typeof caches !== "undefined" ? caches.default : undefined;
+
+const cacheKey = (name: string): Request =>
+  new Request(`${BASE_URL}/__cache/${name}`);
+
+/**
+ * Run `producer` behind the edge cache under `name`. On a hit the stored JSON
+ * is returned without touching Wix; on a miss the value is produced, cached for
+ * CATALOG_TTL_SECONDS, and returned. Falls back to calling `producer` directly
+ * where `caches.default` is unavailable (local dev).
+ */
+async function cached<T>(name: string, producer: () => Promise<T>): Promise<T> {
+  const cache = edgeCache();
+  const key = cacheKey(name);
+
+  if (cache) {
+    const hit = await cache.match(key);
+    if (hit) {
+      try {
+        return (await hit.json()) as T;
+      } catch {
+        // Corrupt/foreign cache entry — fall through and recompute.
+      }
+    }
+  }
+
+  const data = await producer();
+
+  if (cache) {
+    await cache.put(
+      key,
+      new Response(JSON.stringify(data), {
+        headers: {
+          "content-type": "application/json",
+          "cache-control": `max-age=${CATALOG_TTL_SECONDS}`,
+        },
+      })
+    );
+  }
+  return data;
+}
 
 /** Anonymous (visitor) Wix client — no cookies, cacheable output. */
 const publicClient = () =>
@@ -33,36 +88,48 @@ const publicClient = () =>
     }),
   });
 
-/** Every product, drained and cached for 5 minutes. */
-export const getCatalogSnapshot = unstable_cache(
-  async (): Promise<products.Product[]> =>
-    fetchAllProducts(publicClient().products.queryProducts()),
-  ["catalog-snapshot"],
-  { revalidate: CATALOG_TTL_SECONDS, tags: [CATALOG_TAG] }
-);
+/** Every product, drained once and cached at the edge. */
+export const getCatalogSnapshot = (): Promise<products.Product[]> =>
+  cached("catalog-snapshot", () =>
+    fetchAllProducts(publicClient().products.queryProducts())
+  );
 
 /** First `limit` products (e.g. the homepage carousel) — a single query. */
-export const getFeaturedProducts = unstable_cache(
-  async (limit: number): Promise<products.Product[]> => {
+export const getFeaturedProducts = (limit: number): Promise<products.Product[]> =>
+  cached(`featured-${limit}`, async () => {
     const res = await publicClient().products.queryProducts().limit(limit).find();
     return res.items;
-  },
-  ["featured-products"],
-  { revalidate: CATALOG_TTL_SECONDS, tags: [CATALOG_TAG] }
-);
+  });
 
-/** Product ids belonging to a category (including its subcategories), cached. */
-export const getCategoryItemIds = unstable_cache(
-  async (categoryId: string): Promise<string[]> => {
-    const res = await publicClient().categories.listItemsInCategory(
-      categoryId,
-      { appNamespace: "@wix/stores" },
-      { includeItemsFromSubcategories: true }
-    );
-    return (res.items ?? [])
-      .map((item) => item.catalogItemId)
-      .filter((id): id is string => Boolean(id));
-  },
-  ["category-item-ids"],
-  { revalidate: CATALOG_TTL_SECONDS, tags: [CATALOG_TAG] }
-);
+/**
+ * Product ids belonging to a category (including subcategories). Not edge-cached
+ * — it is a single cheap Wix call and category membership must stay fresh when
+ * admins reassign categories.
+ */
+export const getCategoryItemIds = async (
+  categoryId: string
+): Promise<string[]> => {
+  const res = await publicClient().categories.listItemsInCategory(
+    categoryId,
+    { appNamespace: "@wix/stores" },
+    { includeItemsFromSubcategories: true }
+  );
+  return (res.items ?? [])
+    .map((item) => item.catalogItemId)
+    .filter((id): id is string => Boolean(id));
+};
+
+/**
+ * Invalidate the cached catalogue so admin edits show up. Deletes the snapshot
+ * plus the known featured-carousel keys. Per-datacenter: this clears the colo
+ * running the admin write; other colos refresh within CATALOG_TTL_SECONDS.
+ */
+export async function purgeCatalogCache(): Promise<void> {
+  const cache = edgeCache();
+  if (!cache) return;
+  await Promise.all([
+    cache.delete(cacheKey("catalog-snapshot")),
+    cache.delete(cacheKey("featured-12")),
+    cache.delete(cacheKey("featured-20")),
+  ]);
+}
