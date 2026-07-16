@@ -141,44 +141,50 @@ export const getCategoriesList = reactCache((): Promise<StoreCategoryLite[]> =>
  * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
  * the collection, up to `limit`.
  *
- * Fetches ONLY the ~`limit` products it will render — it never loads or parses
- * the full catalogue. Loading the whole catalogue here (and parsing the multi-MB
- * cached blob) blew Cloudflare's per-request CPU limit and took the homepage
- * down. An unknown/empty slug falls back to the newest `limit` products.
+ * Uses the exact same chain the (proven-working) /list page uses: resolve the
+ * collection id via `getCollectionBySlug`, get its member ids via
+ * `getCategoryItemIds`, then filter the edge-cached catalogue snapshot. Every
+ * step here is one the Cloudflare Worker already runs successfully on /list. (The
+ * category id from `getCategoriesList`/`searchCategories` is a DIFFERENT namespace
+ * and makes `listItemsInCategory` return nothing — that is why rails were empty.)
+ *
+ * The snapshot read is a single JSON.parse deduped across all rails by React
+ * `cache` — the same one parse /list does, well within the Worker budget. Warm
+ * homepage requests never reach here: they read the small cached rails payload
+ * (see homepageData.ts). An unknown slug falls back to the newest `limit`.
  */
 export async function getCollectionProducts(
   slug: string,
   limit: number,
   pinnedIds: string[] = []
 ): Promise<products.Product[]> {
-  const client = publicClient();
-  const cats = await getCategoriesList();
-  const category = cats.find((c) => c.slug === slug);
+  const all = await getCatalogSnapshot();
+  const byId = new Map(all.map((p) => [p._id ?? "", p]));
 
-  let candidateIds: string[];
-  if (category) {
-    candidateIds = await getCategoryItemIds(category.id);
-  } else {
-    const res = await client.products.queryProducts().limit(limit).find();
-    candidateIds = res.items.map((p) => p._id ?? "").filter(Boolean);
+  let memberIds: Set<string> | null = null;
+  try {
+    const res = await publicClient().products.getCollectionBySlug(slug);
+    const collectionId = res.collection?._id;
+    if (collectionId) {
+      memberIds = new Set(await getCategoryItemIds(collectionId));
+    }
+  } catch {
+    // Unknown/failed slug — fall through to the newest-products fallback.
   }
 
-  const seen = new Set<string>();
-  const orderedIds = [...pinnedIds, ...candidateIds]
-    .filter((id) => id && !seen.has(id) && (seen.add(id), true))
-    .slice(0, limit);
-  if (orderedIds.length === 0) return [];
+  const candidates = memberIds
+    ? all.filter((p) => memberIds.has(p._id ?? ""))
+    : all; // snapshot is already in newest-first query order
 
-  // Fetch only the handful of products actually shown.
-  const res = await client.products
-    .queryProducts()
-    .hasSome("_id", orderedIds)
-    .limit(orderedIds.length)
-    .find();
-  const byId = new Map(res.items.map((p) => [p._id ?? "", p]));
-  return orderedIds
-    .map((id) => byId.get(id))
-    .filter((p): p is products.Product => Boolean(p));
+  const seen = new Set<string>();
+  return [...pinnedIds.map((id) => byId.get(id)), ...candidates]
+    .filter((p): p is products.Product => {
+      const id = p?._id ?? "";
+      if (!p || !id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .slice(0, limit);
 }
 
 /** First `limit` products (e.g. the homepage carousel) — a single query. */
