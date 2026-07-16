@@ -8,7 +8,7 @@ import Container from "@/components/ui/Container";
 import { generateDynamicFilters } from "@/lib/filterUtils";
 import { buildCategoryPath, categoryIdBySlug } from "@/lib/categoryPath";
 import { matchesSearch } from "@/lib/searchText";
-import { fetchAllProducts } from "@/lib/fetchAllProducts";
+import { getCatalogSnapshot, getCategoryItemIds } from "@/lib/productCatalog";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { absoluteUrl } from "@/lib/siteConfig";
@@ -77,31 +77,21 @@ export async function generateMetadata({
 }
 
 async function fetchCategoryProducts(
-  wixClient: Awaited<ReturnType<typeof wixClientServer>>,
   categoryId: string,
   searchParams?: Record<string, string>
 ): Promise<products.Product[]> {
-  const categoryItems = await wixClient.categories.listItemsInCategory(
-    categoryId,
-    { appNamespace: "@wix/stores" },
-    { includeItemsFromSubcategories: true }
-  );
+  // Both the category membership and the catalogue are cached (5 min), so a
+  // category page no longer drains every product from Wix on each request.
+  const [itemIds, allProducts] = await Promise.all([
+    getCategoryItemIds(categoryId),
+    getCatalogSnapshot(),
+  ]);
+  if (itemIds.length === 0) return [];
 
-  const itemIds =
-    categoryItems.items?.map((item) => item.catalogItemId).filter(Boolean) ||
-    [];
-
-  if (itemIds.length === 0) {
-    return [];
-  }
-
-  const allProducts = await fetchAllProducts(
-    wixClient.products.queryProducts()
-  );
-
+  const idSet = new Set(itemIds);
   return allProducts.filter(
     (product) =>
-      itemIds.includes(product._id || "") &&
+      idSet.has(product._id || "") &&
       (!searchParams?.name || matchesSearch(product.name, searchParams.name))
   );
 }
@@ -117,7 +107,7 @@ const ListPage = async ({ searchParams }: { searchParams: any }) => {
   // Overlay flash-sale prices BEFORE building filters and filtering, so the
   // price filter sees the same price the customer sees on the card.
   const categoryProducts = await applyFlashSaleOverlay(
-    await fetchCategoryProducts(wixClient, categoryId, searchParams)
+    await fetchCategoryProducts(categoryId, searchParams)
   );
 
   const filterConfigs = generateDynamicFilters(categoryProducts);

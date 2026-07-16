@@ -95,7 +95,7 @@ const HomePage = () => {
       <HeroCarousel />
       <CategoryList />
       <Suspense fallback={<Skeleton />}>
-        <ProductList title="SẢN PHẨM NỔI BẬT" horizontalScroll />
+        <ProductList title="SẢN PHẨM NỔI BẬT" horizontalScroll limit={12} />
       </Suspense>
     </div>
   );

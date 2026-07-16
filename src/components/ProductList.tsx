@@ -1,6 +1,5 @@
 import { products } from "@wix/stores";
 import Pagination from "./Pagination";
-import { wixClientServer } from "@/lib/wixClientServer";
 import HorizontalScroll from "./HorizontalScroll";
 import {
   PRICE_FILTER_KEY,
@@ -8,7 +7,11 @@ import {
   slugify,
 } from "@/lib/filterUtils";
 import { matchesSearch } from "@/lib/searchText";
-import { fetchAllProducts } from "@/lib/fetchAllProducts";
+import {
+  getCatalogSnapshot,
+  getCategoryItemIds,
+  getFeaturedProducts,
+} from "@/lib/productCatalog";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import ProductCard from "./ui/ProductCard";
 import SectionHeading from "./ui/SectionHeading";
@@ -87,114 +90,56 @@ const ProductList = async ({
   horizontalScroll?: boolean;
   initialProducts?: products.Product[];
 }) => {
-  const wixClient = await wixClientServer();
   const pageSize = limit || PRODUCT_PER_PAGE;
   const currentPage = searchParams?.page ? parseInt(searchParams.page) : 0;
 
-  let productItems: products.Product[] = [];
-  let hasNext = false;
-  let hasPrev = currentPage > 0;
-  let totalPages = 1;
-
+  // Resolve the working set for this render. All three sources reuse the cached
+  // catalogue snapshot (drained at most once per 5 min) instead of re-fetching
+  // every product on every request; filtering/sorting/paging stay in memory.
+  let workingSet: products.Product[];
   if (initialProducts) {
-    let filteredProducts = applyFilters(initialProducts, searchParams || {});
-
-    if (searchParams?.sort) {
-      const [sortType, sortBy] = searchParams.sort.split(" ");
-      filteredProducts.sort((a, b) => {
-        const aVal = (a as Record<string, unknown>)[sortBy];
-        const bVal = (b as Record<string, unknown>)[sortBy];
-        if (sortType === "asc") {
-          return aVal! > bVal! ? 1 : aVal! < bVal! ? -1 : 0;
-        } else {
-          return aVal! < bVal! ? 1 : aVal! > bVal! ? -1 : 0;
-        }
-      });
-    }
-
-    totalPages = Math.ceil(filteredProducts.length / pageSize);
-    const startIndex = currentPage * pageSize;
-    const endIndex = startIndex + pageSize;
-    productItems = filteredProducts.slice(startIndex, endIndex);
-    hasNext = endIndex < filteredProducts.length;
-    hasPrev = currentPage > 0;
+    workingSet = applyFilters(initialProducts, searchParams || {});
+  } else if (horizontalScroll) {
+    // Featured carousel: only the first `pageSize` products are needed.
+    workingSet = await getFeaturedProducts(pageSize);
   } else if (categoryId) {
-    const categoryItems = await wixClient.categories.listItemsInCategory(
-      categoryId,
-      { appNamespace: "@wix/stores" },
-      { includeItemsFromSubcategories: true }
+    const [itemIds, allProducts] = await Promise.all([
+      getCategoryItemIds(categoryId),
+      getCatalogSnapshot(),
+    ]);
+    const idSet = new Set(itemIds);
+    workingSet = allProducts.filter(
+      (product) =>
+        idSet.has(product._id || "") &&
+        (!searchParams?.name || matchesSearch(product.name, searchParams.name))
     );
-
-    const itemIds =
-      categoryItems.items?.map((item) => item.catalogItemId).filter(Boolean) ||
-      [];
-
-    if (itemIds.length > 0) {
-      const allProducts = await fetchAllProducts(
-        wixClient.products.queryProducts()
-      );
-
-      let filteredProducts = allProducts.filter(
-        (product) =>
-          itemIds.includes(product._id || "") &&
-          (!searchParams?.name || matchesSearch(product.name, searchParams.name))
-      );
-
-      if (searchParams?.sort) {
-        const [sortType, sortBy] = searchParams.sort.split(" ");
-        filteredProducts.sort((a, b) => {
-          const aVal = (a as Record<string, unknown>)[sortBy];
-          const bVal = (b as Record<string, unknown>)[sortBy];
-          if (sortType === "asc") {
-            return aVal! > bVal! ? 1 : aVal! < bVal! ? -1 : 0;
-          } else {
-            return aVal! < bVal! ? 1 : aVal! > bVal! ? -1 : 0;
-          }
-        });
-      }
-
-      totalPages = Math.ceil(filteredProducts.length / pageSize);
-      const startIndex = currentPage * pageSize;
-      const endIndex = startIndex + pageSize;
-      productItems = filteredProducts.slice(startIndex, endIndex);
-      hasNext = endIndex < filteredProducts.length;
-      hasPrev = currentPage > 0;
-    }
   } else {
-    let productQuery = wixClient.products.queryProducts();
-
-    if (searchParams?.type) {
-      productQuery = productQuery.hasSome("productType", [searchParams.type]);
-    }
-
-    if (searchParams?.sort) {
-      const [sortType, sortBy] = searchParams.sort.split(" ");
-      if (sortType === "asc") {
-        productQuery = productQuery.ascending(sortBy);
-      }
-      if (sortType === "desc") {
-        productQuery = productQuery.descending(sortBy);
-      }
-    }
-
-    const allProducts = await fetchAllProducts(productQuery);
-
-    const matchedProducts = searchParams?.name
-      ? allProducts.filter((product) =>
-          matchesSearch(product.name, searchParams.name)
-        )
-      : allProducts;
-
-    totalPages = Math.ceil(matchedProducts.length / pageSize);
-    const startIndex = currentPage * pageSize;
-    const endIndex = startIndex + pageSize;
-    productItems = matchedProducts.slice(startIndex, endIndex);
-    hasNext = endIndex < matchedProducts.length;
-    hasPrev = currentPage > 0;
+    const allProducts = await getCatalogSnapshot();
+    workingSet = allProducts.filter(
+      (product) =>
+        (!searchParams?.type || product.productType === searchParams.type) &&
+        (!searchParams?.name || matchesSearch(product.name, searchParams.name))
+    );
   }
 
-  // Overlay active flash-sale prices onto the products before rendering.
-  productItems = await applyFlashSaleOverlay(productItems);
+  if (searchParams?.sort) {
+    const [sortType, sortBy] = searchParams.sort.split(" ");
+    workingSet = [...workingSet].sort((a, b) => {
+      const aVal = (a as Record<string, unknown>)[sortBy];
+      const bVal = (b as Record<string, unknown>)[sortBy];
+      if (sortType === "asc") return aVal! > bVal! ? 1 : aVal! < bVal! ? -1 : 0;
+      return aVal! < bVal! ? 1 : aVal! > bVal! ? -1 : 0;
+    });
+  }
+
+  const totalPages = Math.ceil(workingSet.length / pageSize);
+  const startIndex = currentPage * pageSize;
+  const endIndex = startIndex + pageSize;
+
+  // Overlay active flash-sale prices onto only the products being rendered.
+  const productItems = await applyFlashSaleOverlay(
+    workingSet.slice(startIndex, endIndex)
+  );
 
   const productCards = productItems.map((product: products.Product) => (
     <ProductCard

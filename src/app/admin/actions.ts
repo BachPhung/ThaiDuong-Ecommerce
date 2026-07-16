@@ -1,7 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { productsV3 } from "@wix/stores";
@@ -260,6 +260,9 @@ async function assignCategories(
 }
 
 function revalidateStorefront(): void {
+  // Bust the cached catalogue snapshot (see src/lib/productCatalog.ts) so admin
+  // edits appear immediately instead of after the 5-minute TTL.
+  revalidateTag("catalog");
   revalidatePath("/list");
   revalidatePath("/");
 }
