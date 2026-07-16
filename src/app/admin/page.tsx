@@ -1,7 +1,22 @@
-import { redirect } from "next/navigation";
+import HomepageRailsAdmin from "@/components/admin/HomepageRailsAdmin";
+import { getHomepageConfig } from "@/lib/homepageConfigRepo";
+import { getCategoriesList } from "@/lib/productCatalog";
 
 export const runtime = "edge";
 
-export default function AdminIndexPage() {
-  redirect("/admin/products");
+/**
+ * Admin › Trang chủ — configure the homepage product rails.
+ * Access is gated by middleware (redirects to /admin/login without a session).
+ */
+export default async function AdminHomePage() {
+  const [config, categories] = await Promise.all([
+    getHomepageConfig(),
+    getCategoriesList(),
+  ]);
+  const collections = categories
+    .filter((c) => c.slug && c.name)
+    .map((c) => ({ slug: c.slug, name: c.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+
+  return <HomepageRailsAdmin initialConfig={config} collections={collections} />;
 }

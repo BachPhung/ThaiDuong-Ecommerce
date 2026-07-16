@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { IoChevronDown } from "react-icons/io5";
-import { useCategories, StoreCategory } from "@/hooks/useCategories";
+import { usePathname } from "next/navigation";
+import MegaMenu from "./MegaMenu";
 
-const HOME_LINK = { name: "TRANG CHỦ", href: "/" };
-const CONTENT_LINKS = [
+const LINKS = [
+  { name: "TRANG CHỦ", href: "/" },
+  { name: "KHUYẾN MÃI", href: "/list?category=tat-ca-san-pham" },
   { name: "GIỚI THIỆU", href: "/gioi-thieu" },
   { name: "LIÊN HỆ", href: "/lien-he" },
 ];
@@ -19,72 +18,24 @@ const inactive =
   "border-transparent text-primary hover:bg-primary/5 hover:text-primary-dark";
 
 const CategoryNav = () => {
-  const { categories } = useCategories();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const activeCategorySlug = pathname === "/list" ? searchParams.get("category") : null;
-
-  // A category is active if its slug or one of its subcategory slugs matches.
-  const isCategoryActive = useMemo(
-    () => (cat: StoreCategory) =>
-      activeCategorySlug === cat.slug ||
-      cat.subcategories.some((s) => s.slug === activeCategorySlug),
-    [activeCategorySlug]
-  );
+  const cls = (href: string) =>
+    `${itemBase} ${pathname === href ? active : inactive}`;
 
   return (
     <nav className="flex-1">
       <ul className="flex flex-wrap items-center justify-center gap-x-1 xl:gap-x-2">
         <li>
-          <Link
-            href={HOME_LINK.href}
-            className={`${itemBase} ${pathname === "/" ? active : inactive}`}
-          >
-            {HOME_LINK.name}
+          <Link href="/" className={cls("/")}>
+            TRANG CHỦ
           </Link>
         </li>
 
-        {categories.map((cat) => {
-          const hasSubs = cat.subcategories.length > 0;
-          return (
-            <li key={cat.id} className="group relative">
-              <Link
-                href={`/list?category=${cat.slug}`}
-                className={`${itemBase} ${isCategoryActive(cat) ? active : inactive}`}
-              >
-                {cat.name}
-                {hasSubs && (
-                  <IoChevronDown className="text-xs transition-transform group-hover:rotate-180" />
-                )}
-              </Link>
+        <MegaMenu itemClass={itemBase} activeClass={active} inactiveClass={inactive} />
 
-              {hasSubs && (
-                <div className="invisible absolute left-0 top-full z-50 min-w-[220px] translate-y-1 rounded-md border border-stone-100 bg-white py-2 opacity-0 shadow-xl transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                  {cat.subcategories.map((sub) => (
-                    <Link
-                      key={sub.id}
-                      href={`/list?category=${sub.slug}`}
-                      className={`block px-4 py-2 text-sm transition-colors hover:bg-stone-50 hover:text-primary ${
-                        activeCategorySlug === sub.slug
-                          ? "text-primary"
-                          : "text-gray-700"
-                      }`}
-                    >
-                      {sub.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </li>
-          );
-        })}
-
-        {CONTENT_LINKS.map((link) => (
+        {LINKS.slice(1).map((link) => (
           <li key={link.href}>
-            <Link
-              href={link.href}
-              className={`${itemBase} ${pathname === link.href ? active : inactive}`}
-            >
+            <Link href={link.href} className={cls(link.href)}>
               {link.name}
             </Link>
           </li>

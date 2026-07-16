@@ -233,7 +233,7 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
   const { lead, features, specs } = parseProductDescription(
     product.description || ""
   );
-  const phone = STORE.phones[0];
+  const phone = STORE.phones[1];
   const zaloUrl = `https://zalo.me/${phone.tel.replace("+84", "0").replace(/\D/g, "")}`;
 
   return (

@@ -35,11 +35,12 @@ const slides: Slide[] = [
     id: 1,
     image: "/phong-khach.webp",
     mobileImage: "/phong-khach-m.jpg",
-    alt: "Nội thất phòng khách cao cấp Thái Dương",
-    eyebrow: "Không gian sống",
-    title: "Phòng khách",
-    description: "Nội thất phòng khách cao cấp",
-    buttonText: "Xem ngay",
+    alt: "Không gian sống hoàn thiện với vật liệu & thiết bị Thái Dương",
+    eyebrow: "Vật liệu & thiết bị hoàn thiện",
+    title: "Tất cả cho ngôi nhà của bạn",
+    description:
+      "Gạch ốp lát · Thiết bị vệ sinh · Nhà bếp · Sen vòi — xem mẫu trực tiếp tại cửa hàng, tư vấn miễn phí.",
+    buttonText: "Xem tất cả sản phẩm",
     buttonLink: "/list?category=tat-ca-san-pham",
   },
   {
@@ -87,7 +88,7 @@ const HeroCarousel = () => {
   };
 
   return (
-    <div className="relative w-full h-[500px] lg:h-[750px] overflow-hidden">
+    <div className="relative w-full h-[50vh] min-h-[420px] overflow-hidden">
       <Slider
         ref={(slider) => {
           sliderRef.current = slider;
@@ -96,7 +97,7 @@ const HeroCarousel = () => {
       >
         {slides.map((slide) => (
           <div key={slide.id}>
-            <div className="h-[500px] lg:h-[750px] relative">
+            <div className="h-[50vh] min-h-[420px] relative">
               {/* Background Image - art-directed per breakpoint */}
               <Image
                 src={slide.mobileImage ?? slide.image}
@@ -115,20 +116,20 @@ const HeroCarousel = () => {
                 sizes="100vw"
               />
 
-              {/* Overlay scrim for text legibility (darker on the left where the text sits) */}
-              <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/30 to-transparent md:via-black/25" />
+              {/* Left-heavy scrim for text legibility */}
+              <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-transparent md:from-black/60 md:via-black/25 md:to-transparent" />
 
               {/* Content */}
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full px-8 md:px-16 lg:px-24 xl:px-32">
-                  <div className="max-w-2xl">
-                    <p className="text-sm md:text-base font-semibold uppercase tracking-[0.2em] text-accent-gold mb-3 drop-shadow-md">
+                <div className="mx-auto w-full max-w-[1400px] px-4 md:px-8">
+                  <div className="max-w-xl">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-accent-gold drop-shadow-md md:text-sm">
                       {slide.eyebrow}
                     </p>
-                    <h2 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-serif font-bold text-white mb-4 drop-shadow-lg">
+                    <h2 className="mb-4 font-serif text-3xl font-bold text-white drop-shadow-lg md:text-5xl lg:text-6xl">
                       {slide.title}
                     </h2>
-                    <p className="text-base md:text-lg text-white/90 mb-8 drop-shadow-md">
+                    <p className="mb-7 text-sm text-white/90 drop-shadow-md md:text-lg">
                       {slide.description}
                     </p>
                     <Link

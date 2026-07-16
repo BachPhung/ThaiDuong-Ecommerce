@@ -44,7 +44,11 @@ const cacheKey = (name: string): Request =>
  * CATALOG_TTL_SECONDS, and returned. Falls back to calling `producer` directly
  * where `caches.default` is unavailable (local dev).
  */
-async function cached<T>(name: string, producer: () => Promise<T>): Promise<T> {
+export async function cached<T>(
+  name: string,
+  producer: () => Promise<T>,
+  ttlSeconds: number = CATALOG_TTL_SECONDS
+): Promise<T> {
   const cache = edgeCache();
   const key = cacheKey(name);
 
@@ -67,12 +71,19 @@ async function cached<T>(name: string, producer: () => Promise<T>): Promise<T> {
       new Response(JSON.stringify(data), {
         headers: {
           "content-type": "application/json",
-          "cache-control": `max-age=${CATALOG_TTL_SECONDS}`,
+          "cache-control": `max-age=${ttlSeconds}`,
         },
       })
     );
   }
   return data;
+}
+
+/** Delete specific edge-cache entries by name (best-effort, per-datacenter). */
+export async function purgeCache(names: string[]): Promise<void> {
+  const cache = edgeCache();
+  if (!cache) return;
+  await Promise.all(names.map((n) => cache.delete(cacheKey(n))));
 }
 
 /** Anonymous (visitor) Wix client — no cookies, cacheable output. */
@@ -93,6 +104,59 @@ export const getCatalogSnapshot = (): Promise<products.Product[]> =>
   cached("catalog-snapshot", () =>
     fetchAllProducts(publicClient().products.queryProducts())
   );
+
+export type StoreCategoryLite = {
+  id: string;
+  name: string;
+  slug: string;
+  parentId: string | null;
+};
+
+/** Flat list of store categories (id/name/slug/parent), cached at the edge. */
+export const getCategoriesList = (): Promise<StoreCategoryLite[]> =>
+  cached("categories-list", async () => {
+    const res = await publicClient().categories.searchCategories(
+      {},
+      { treeReference: { appNamespace: "@wix/stores" } }
+    );
+    return (res.categories ?? []).map((c) => ({
+      id: c._id ?? "",
+      name: c.name ?? "",
+      slug: c.slug ?? "",
+      parentId: c.parentCategory?._id ?? null,
+    }));
+  });
+
+/**
+ * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
+ * the collection, up to `limit`. An unknown/empty slug falls back to the whole
+ * catalogue (used for a "featured"-style rail). Reads only cached sources.
+ */
+export async function getCollectionProducts(
+  slug: string,
+  limit: number,
+  pinnedIds: string[] = []
+): Promise<products.Product[]> {
+  const [cats, snapshot] = await Promise.all([
+    getCategoriesList(),
+    getCatalogSnapshot(),
+  ]);
+  const byId = new Map(snapshot.map((p) => [p._id ?? "", p]));
+  const pinned = pinnedIds
+    .map((id) => byId.get(id))
+    .filter((p): p is products.Product => Boolean(p));
+
+  const category = cats.find((c) => c.slug === slug);
+  let pool = snapshot;
+  if (category) {
+    const ids = new Set(await getCategoryItemIds(category.id));
+    pool = snapshot.filter((p) => ids.has(p._id ?? ""));
+  }
+
+  const pinnedSet = new Set(pinnedIds);
+  const rest = pool.filter((p) => !pinnedSet.has(p._id ?? ""));
+  return [...pinned, ...rest].slice(0, limit);
+}
 
 /** First `limit` products (e.g. the homepage carousel) — a single query. */
 export const getFeaturedProducts = (limit: number): Promise<products.Product[]> =>
@@ -125,11 +189,10 @@ export const getCategoryItemIds = async (
  * running the admin write; other colos refresh within CATALOG_TTL_SECONDS.
  */
 export async function purgeCatalogCache(): Promise<void> {
-  const cache = edgeCache();
-  if (!cache) return;
-  await Promise.all([
-    cache.delete(cacheKey("catalog-snapshot")),
-    cache.delete(cacheKey("featured-12")),
-    cache.delete(cacheKey("featured-20")),
+  await purgeCache([
+    "catalog-snapshot",
+    "categories-list",
+    "featured-12",
+    "featured-20",
   ]);
 }
