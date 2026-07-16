@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import HeroCarousel from "@/components/HeroCarousel";
-import CategoryDepartmentCards from "@/components/CategoryDepartmentCards";
-import ProductRail from "@/components/ProductRail";
-import TrustBar from "@/components/TrustBar";
-import Container from "@/components/ui/Container";
-import { getHomepageRailsData } from "@/lib/homepageData";
+import CategoryList from "@/components/CategoryList";
+import ProductList from "@/components/ProductList";
+import { Suspense } from "react";
+import Skeleton from "@/components/Skeleton";
 import { BASE_URL, absoluteUrl } from "@/lib/siteConfig";
 import { STORE } from "@/lib/storeInfo";
 
@@ -78,9 +77,7 @@ const websiteJsonLd = {
   },
 };
 
-const HomePage = async () => {
-  const rails = await getHomepageRailsData();
-
+const HomePage = () => {
   return (
     <div>
       <script
@@ -96,18 +93,10 @@ const HomePage = async () => {
         Oai, Hà Nội
       </h1>
       <HeroCarousel />
-      <CategoryDepartmentCards />
-      <Container className="pb-4">
-        {rails.map((rail) => (
-          <ProductRail
-            key={rail.id}
-            title={rail.title}
-            viewAllHref={rail.href}
-            products={rail.products}
-          />
-        ))}
-      </Container>
-      <TrustBar />
+      <CategoryList />
+      <Suspense fallback={<Skeleton />}>
+        <ProductList title="SẢN PHẨM NỔI BẬT" horizontalScroll limit={12} />
+      </Suspense>
     </div>
   );
 };
