@@ -293,6 +293,25 @@ export async function listCategoriesAction(): Promise<
   }
 }
 
+// Wix V3 queries return at most 100 items per page (cursor paging). Draining
+// every page is required or the admin silently shows only the first 100.
+interface CursorPage<T> {
+  items: T[];
+  hasNext: () => boolean;
+  next: () => Promise<CursorPage<T>>;
+}
+
+/** Walk a Wix cursor query to completion, collecting items from every page. */
+async function drainCursor<T>(first: CursorPage<T>): Promise<T[]> {
+  const all = [...first.items];
+  let page = first;
+  while (page.hasNext()) {
+    page = await page.next();
+    all.push(...page.items);
+  }
+  return all;
+}
+
 export async function listProductsAction(): Promise<
   ActionResult<AdminProduct[]>
 > {
@@ -300,7 +319,7 @@ export async function listProductsAction(): Promise<
     await requireAdmin();
     const client = wixClientAdmin();
 
-    const [res, invRes] = await Promise.all([
+    const [productsFirst, inventoryFirst] = await Promise.all([
       client.productsV3
         .queryProducts({
           fields: [
@@ -313,12 +332,17 @@ export async function listProductsAction(): Promise<
         .find(),
       // Inventory items are the synchronous source of truth for còn/hết hàng;
       // the product-level aggregate can lag ~1 minute after a save.
-      client.inventoryItemsV3.queryInventoryItems().limit(1000).find(),
+      client.inventoryItemsV3.queryInventoryItems().limit(100).find(),
     ]);
-    const items = res.items ?? [];
+
+    // Drain all pages so the list isn't capped at 100 products / inventory rows.
+    const [items, inventory] = await Promise.all([
+      drainCursor(productsFirst),
+      drainCursor(inventoryFirst),
+    ]);
 
     const inStockByProduct = new Map<string, boolean>();
-    for (const inv of invRes.items ?? []) {
+    for (const inv of inventory) {
       if (!inv.productId || inv.inStock == null) continue;
       const current = inStockByProduct.get(inv.productId) ?? true;
       inStockByProduct.set(inv.productId, current && inv.inStock);
