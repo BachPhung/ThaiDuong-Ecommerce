@@ -195,22 +195,42 @@ export const getFeaturedProducts = (limit: number): Promise<products.Product[]> 
   });
 
 /**
- * Product ids belonging to a category (including subcategories). Not edge-cached
- * — it is a single cheap Wix call and category membership must stay fresh when
- * admins reassign categories.
+ * Product ids belonging to a category (including subcategories). Deduped per
+ * request via React `cache` (both the /list page and ProductList call it each
+ * render) but NOT edge-cached — membership must stay fresh when admins reassign
+ * categories.
+ *
+ * `listItemsInCategory` returns at most 100 items per page and paginates by
+ * cursor, so we MUST follow `cursors.next` to the end. A single call silently
+ * capped large categories (e.g. "Tất cả sản phẩm" with 740 items) at 100
+ * members, hiding every product past the first page from /list and from
+ * category-scoped search.
  */
-export const getCategoryItemIds = async (
-  categoryId: string
-): Promise<string[]> => {
-  const res = await publicClient().categories.listItemsInCategory(
-    categoryId,
-    { appNamespace: "@wix/stores" },
-    { includeItemsFromSubcategories: true }
-  );
-  return (res.items ?? [])
-    .map((item) => item.catalogItemId)
-    .filter((id): id is string => Boolean(id));
-};
+export const getCategoryItemIds = reactCache(
+  async (categoryId: string): Promise<string[]> => {
+    const client = publicClient();
+    const ids: string[] = [];
+    let cursor: string | undefined;
+    // Safety bound: 100 pages × 100 = 10k items, far above any real category.
+    for (let page = 0; page < 100; page++) {
+      const res = await client.categories.listItemsInCategory(
+        categoryId,
+        { appNamespace: "@wix/stores" },
+        {
+          includeItemsFromSubcategories: true,
+          cursorPaging: cursor ? { limit: 100, cursor } : { limit: 100 },
+        }
+      );
+      for (const item of res.items ?? []) {
+        if (item.catalogItemId) ids.push(item.catalogItemId);
+      }
+      const next = res.pagingMetadata?.cursors?.next;
+      if (!next) break;
+      cursor = next;
+    }
+    return ids;
+  }
+);
 
 /**
  * Invalidate the cached catalogue so admin edits show up. Deletes the snapshot
