@@ -61,8 +61,14 @@ const ProductCard = ({
               discountedPrice={product.price?.discountedPrice}
             />
             {product.brand && !hasDiscount && (
-              <span className="min-w-0 truncate text-xs font-medium text-gray-500">
-                <span className="sr-only">Thương hiệu: </span>
+              // aria-label instead of a nested sr-only span: sr-only is
+              // position:absolute with no positioned ancestor here, so it
+              // anchors to <html>, escapes the carousel's overflow clipping,
+              // and stretched the page (horizontal scroll on mobile).
+              <span
+                className="min-w-0 truncate text-xs font-medium text-gray-500"
+                aria-label={`Thương hiệu: ${product.brand}`}
+              >
                 {product.brand}
               </span>
             )}
