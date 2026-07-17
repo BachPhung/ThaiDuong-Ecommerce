@@ -191,15 +191,28 @@ const SinglePage = async ({ params }: { params: { slug: string } }) => {
     ? "https://schema.org/OutOfStock"
     : "https://schema.org/InStoreOnly";
   const sku = product.sku || product.variants?.[0]?.variant?.sku || undefined;
+  // Google flags a missing `description` on Merchant listings, so always emit
+  // one: the real Wix description when present, otherwise the same name/brand/
+  // price summary used for the <meta> description.
+  const wixDescriptionText = product.description
+    ? toPlainText(product.description, 5000)
+    : "";
+  // Markup/whitespace-only Wix descriptions strip to "", so fall back whenever
+  // the plain text is empty — not just when the field is absent.
+  const jsonLdDescription =
+    wixDescriptionText ||
+    buildMetaDescription(
+      product.name || "Sản phẩm",
+      product.brand || undefined,
+      displayPrice ?? undefined
+    );
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
+    description: jsonLdDescription,
     ...(sku ? { sku } : {}),
     ...(images.length ? { image: images } : {}),
-    ...(product.description
-      ? { description: toPlainText(product.description, 5000) }
-      : {}),
     ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
     ...(displayPrice
       ? {
