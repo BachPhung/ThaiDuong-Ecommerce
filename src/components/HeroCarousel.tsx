@@ -88,7 +88,7 @@ const HeroCarousel = () => {
   };
 
   return (
-    <div className="relative w-full h-[50vh] min-h-[420px] overflow-hidden">
+    <div className="relative w-full h-[55vh] min-h-[460px] overflow-hidden">
       <Slider
         ref={(slider) => {
           sliderRef.current = slider;
@@ -97,7 +97,7 @@ const HeroCarousel = () => {
       >
         {slides.map((slide) => (
           <div key={slide.id}>
-            <div className="h-[50vh] min-h-[420px] relative">
+            <div className="h-[55vh] min-h-[460px] relative">
               {/* Background Image - art-directed per breakpoint */}
               <Image
                 src={slide.mobileImage ?? slide.image}
