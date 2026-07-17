@@ -1,22 +1,11 @@
-import HomepageRailsAdmin from "@/components/admin/HomepageRailsAdmin";
-import { getHomepageConfig } from "@/lib/homepageConfigRepo";
-import { getCategoriesList } from "@/lib/productCatalog";
+import { redirect } from "next/navigation";
 
 export const runtime = "edge";
 
 /**
- * Admin › Trang chủ — configure the homepage product rails.
- * Access is gated by middleware (redirects to /admin/login without a session).
+ * /admin has no page of its own — the homepage-rails config moved into the
+ * (dashboard) group so it shares the admin sidebar. Send /admin there.
  */
-export default async function AdminHomePage() {
-  const [config, categories] = await Promise.all([
-    getHomepageConfig(),
-    getCategoriesList(),
-  ]);
-  const collections = categories
-    .filter((c) => c.slug && c.name)
-    .map((c) => ({ slug: c.slug, name: c.name }))
-    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
-
-  return <HomepageRailsAdmin initialConfig={config} collections={collections} />;
+export default function AdminIndexPage() {
+  redirect("/admin/homepage");
 }

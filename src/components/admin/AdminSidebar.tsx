@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   IoCubeOutline,
   IoFlashOutline,
+  IoHomeOutline,
   IoLogOutOutline,
   IoStorefrontOutline,
 } from "react-icons/io5";
 import { logoutAction } from "@/app/admin/actions";
 
 const LINKS = [
+  { href: "/admin/homepage", label: "Trang chủ", icon: IoHomeOutline },
   { href: "/admin/products", label: "Sản phẩm", icon: IoCubeOutline },
   { href: "/admin/flash-sales", label: "Khuyến mãi", icon: IoFlashOutline },
 ];
