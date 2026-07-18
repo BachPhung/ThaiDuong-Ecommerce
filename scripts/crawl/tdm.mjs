@@ -1,6 +1,7 @@
 // Crawler for tdm.vn (OpenCart: Toto / Inax / Viglacera / Caesar). Usage:
 //   NODE_PATH=./node_modules node scripts/crawl/tdm.mjs <category-url> <out-subdir> <brand> [limit]
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   fetchText,
   parse,
@@ -99,7 +100,7 @@ const mergeSpecs = (rows) => {
   return out;
 };
 
-const crawlProduct = async (url, brand) => {
+export const crawlProduct = async (url, brand) => {
   const doc = parse(await fetchText(url));
   const node = findProductNode(doc);
   const name = decodeEntities(
@@ -162,7 +163,10 @@ const main = async () => {
   console.log(`[${outSub}] done -> crawl-data/${outSub}/products.json\n`);
 };
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+// Only run the CLI when invoked directly, so other scripts can import crawlProduct.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

@@ -32,7 +32,7 @@ type GroupDef = {
 export const GROUP_DEFS: GroupDef[] = [
   {
     group: "Phòng tắm & vệ sinh",
-    image: "/thiet-bi-phong-tam.jpg",
+    image: "/phong-tam-ve-sinh.jpg",
     parentSlug: "thiết-bị-phòng-tắm",
     categoryNames: [
       "Bồn cầu & Nắp bồn cầu",
@@ -46,12 +46,12 @@ export const GROUP_DEFS: GroupDef[] = [
   },
   {
     group: "Lavabo & tủ chậu",
-    image: "/thiet-bi-phong-tam.jpg",
+    image: "/lavabo-tu-chau.jpg",
     categoryNames: ["Bộ tủ chậu", "Chậu rửa lavabo"],
   },
   {
     group: "Gạch & vật liệu",
-    image: "/gach-op-lat.jpg",
+    image: "/gach-vat-lieu.jpg",
     parentSlug: "gach-op-lat",
     categoryNames: [
       "Gạch lát nền",
@@ -61,7 +61,7 @@ export const GROUP_DEFS: GroupDef[] = [
   },
   {
     group: "Nhà bếp",
-    image: "/phong-khach.webp",
+    image: "/nha-bep.jpg",
     parentSlug: "thiết-bị-nhà-bếp",
     categoryNames: [
       "Chậu rửa bát",
