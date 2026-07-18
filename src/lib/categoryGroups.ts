@@ -32,7 +32,7 @@ type GroupDef = {
 export const GROUP_DEFS: GroupDef[] = [
   {
     group: "Phòng tắm & vệ sinh",
-    image: "/thiet-bi-phong-tam.jpg",
+    image: "/phong-tam-ve-sinh.jpg",
     parentSlug: "thiết-bị-phòng-tắm",
     categoryNames: [
       "Bồn cầu & Nắp bồn cầu",
