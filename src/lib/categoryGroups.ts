@@ -46,7 +46,7 @@ export const GROUP_DEFS: GroupDef[] = [
   },
   {
     group: "Lavabo & tủ chậu",
-    image: "/thiet-bi-phong-tam.jpg",
+    image: "/lavabo-tu-chau.jpg",
     categoryNames: ["Bộ tủ chậu", "Chậu rửa lavabo"],
   },
   {
