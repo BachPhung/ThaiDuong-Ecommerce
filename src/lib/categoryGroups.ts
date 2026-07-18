@@ -61,7 +61,7 @@ export const GROUP_DEFS: GroupDef[] = [
   },
   {
     group: "Nhà bếp",
-    image: "/phong-khach.webp",
+    image: "/nha-bep.jpg",
     parentSlug: "thiết-bị-nhà-bếp",
     categoryNames: [
       "Chậu rửa bát",
