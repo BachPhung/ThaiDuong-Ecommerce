@@ -51,7 +51,7 @@ export const GROUP_DEFS: GroupDef[] = [
   },
   {
     group: "Gạch & vật liệu",
-    image: "/gach-op-lat.jpg",
+    image: "/gach-vat-lieu.jpg",
     parentSlug: "gach-op-lat",
     categoryNames: [
       "Gạch lát nền",
