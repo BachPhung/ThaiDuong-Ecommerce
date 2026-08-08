@@ -8,34 +8,61 @@ import Container from "@/components/ui/Container";
 import { generateDynamicFilters } from "@/lib/filterUtils";
 import { buildCategoryPath, categoryIdBySlug } from "@/lib/categoryPath";
 import { matchesSearch } from "@/lib/searchText";
-import { getCatalogSnapshot, getCategoryItemIds } from "@/lib/productCatalog";
+import {
+  getCatalogSnapshot,
+  getCategoriesList,
+  getCategoryItemIds,
+} from "@/lib/productCatalog";
 import { applyFlashSaleOverlay } from "@/lib/flashSaleOverlay";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { absoluteUrl } from "@/lib/siteConfig";
 import { products } from "@wix/stores";
+import { notFound } from "next/navigation";
 
 export const runtime = "edge";
 
 const DEFAULT_CATEGORY_SLUG = "tat-ca-san-pham";
-const DEFAULT_CATEGORY_ID = "00000000-000000-000000-000000000001";
+
+/**
+ * Whether `slug` exists in the store's category tree (edge-cached). Assumes
+ * valid when the tree itself can't be fetched, so a Wix outage keeps
+ * surfacing as a 5xx instead of wrongly 404-ing a real category page.
+ */
+async function isKnownCategorySlug(slug: string): Promise<boolean> {
+  try {
+    const cats = await getCategoriesList();
+    return cats.some((c) => c.slug === slug);
+  } catch {
+    return true;
+  }
+}
 
 /**
  * Request-cached category lookup shared by generateMetadata and the page
  * render (React cache dedupes identical calls within one request).
+ * Returns null when the slug doesn't exist (deleted/renamed category —
+ * callers respond with a 404).
  */
-const getCategory = cache(async (slug: string) => {
-  const wixClient = await wixClientServer();
-  try {
-    const cat = await wixClient.products.getCollectionBySlug(slug);
-    return {
-      id: cat?.collection?._id || DEFAULT_CATEGORY_ID,
-      name: cat?.collection?.name || "Tất cả sản phẩm",
-    };
-  } catch (error) {
-    console.error("Error fetching collection:", error);
-    return { id: DEFAULT_CATEGORY_ID, name: "Tất cả sản phẩm" };
+const getCategory = cache(
+  async (slug: string): Promise<{ id: string; name: string } | null> => {
+    const wixClient = await wixClientServer();
+    try {
+      const cat = await wixClient.products.getCollectionBySlug(slug);
+      const id = cat?.collection?._id;
+      if (!id) return null;
+      return { id, name: cat.collection?.name || "Tất cả sản phẩm" };
+    } catch (error) {
+      // Wix answers unknown slugs with a generic 500-shaped error, so the
+      // error alone can't tell "no such category" from a real outage — the
+      // category tree can.
+      if (await isKnownCategorySlug(slug)) {
+        console.error(`getCategory(${slug}) failed:`, error);
+        throw error;
+      }
+      return null;
+    }
   }
-});
+);
 
 type ListSearchParams = { [key: string]: string | string[] | undefined };
 
@@ -48,7 +75,9 @@ export async function generateMetadata({
   const categorySlug =
     (typeof categoryParam === "string" && categoryParam) ||
     DEFAULT_CATEGORY_SLUG;
-  const { name } = await getCategory(categorySlug);
+  const category = await getCategory(categorySlug);
+  if (!category) notFound();
+  const { name } = category;
 
   // The default category is byte-for-byte the same page as /list.
   const canonical =
@@ -100,9 +129,9 @@ const ListPage = async ({ searchParams }: { searchParams: any }) => {
   const wixClient = await wixClientServer();
 
   const categorySlug = searchParams?.category || DEFAULT_CATEGORY_SLUG;
-  const { id: categoryId, name: categoryName } = await getCategory(
-    categorySlug
-  );
+  const category = await getCategory(categorySlug);
+  if (!category) notFound();
+  const { id: categoryId, name: categoryName } = category;
 
   // Overlay flash-sale prices BEFORE building filters and filtering, so the
   // price filter sees the same price the customer sees on the card.
