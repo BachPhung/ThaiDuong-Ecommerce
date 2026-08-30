@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  IoBarChartOutline,
   IoCubeOutline,
   IoFlashOutline,
   IoHomeOutline,
@@ -15,6 +16,7 @@ const LINKS = [
   { href: "/admin/homepage", label: "Trang chủ", icon: IoHomeOutline },
   { href: "/admin/products", label: "Sản phẩm", icon: IoCubeOutline },
   { href: "/admin/flash-sales", label: "Khuyến mãi", icon: IoFlashOutline },
+  { href: "/admin/analytics", label: "Thống kê", icon: IoBarChartOutline },
 ];
 
 const AdminSidebar = () => {
