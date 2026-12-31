@@ -10,6 +10,15 @@ import { STORE } from "@/lib/storeInfo";
 
 export const runtime = "edge";
 
+// Keep Next's own fetch cache away from the Wix calls. The rails and category
+// cards fetch before anything reads cookies/headers, so Next would wrap each of
+// those requests in a cache read and a cache write — and on Cloudflare Pages
+// those go to a cache host that does not exist. Each still counts against the
+// Worker limit of 50 subrequests per invocation, which tripled the cost of a
+// cold render and emptied the page ("Too many subrequests"). Caching here is
+// done by `cached()` (Cache API).
+export const fetchCache = "force-no-store";
+
 // Next.js 14 replaces the parent openGraph object wholesale when a page sets
 // one, so every field must be repeated here — a sparse override would strip
 // the layout's og:title/description/image.

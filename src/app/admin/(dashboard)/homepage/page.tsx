@@ -3,6 +3,10 @@ import { getHomepageConfig } from "@/lib/homepageConfigRepo";
 import { getCategoriesList } from "@/lib/productCatalog";
 
 export const runtime = "edge";
+// Same reason as the storefront homepage: without this, Next wraps each Wix
+// request in two cache requests that fail on Cloudflare Pages yet still count
+// against the Worker subrequest limit.
+export const fetchCache = "force-no-store";
 
 /**
  * Admin › Trang chủ — configure the homepage product rails. Lives inside the

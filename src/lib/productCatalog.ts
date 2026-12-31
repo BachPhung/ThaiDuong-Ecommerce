@@ -2,7 +2,9 @@ import { cache as reactCache } from "react";
 import { OAuthStrategy, TokenRole, createClient } from "@wix/sdk";
 import { products } from "@wix/stores";
 import { categories } from "@wix/categories";
+import { ALL_PRODUCTS_SLUG } from "./categoryPath";
 import { fetchAllProducts } from "./fetchAllProducts";
+import { selectRailProducts } from "./railProducts";
 import { BASE_URL } from "./siteConfig";
 
 /**
@@ -87,8 +89,16 @@ export async function purgeCache(names: string[]): Promise<void> {
   await Promise.all(names.map((n) => cache.delete(cacheKey(n))));
 }
 
-/** Anonymous (visitor) Wix client — no cookies, cacheable output. */
-const publicClient = () =>
+/**
+ * Anonymous (visitor) Wix client — no cookies, cacheable output.
+ *
+ * One client per request (React `cache`): a client fetches its visitor token on
+ * first use, so a fresh client per call spent one extra Wix request each time —
+ * a quarter of a cold homepage's requests, against Cloudflare's limit of 50
+ * subrequests per invocation. The SDK does not dedupe token fetches, so calls
+ * that start in parallel before the client has a token still fetch one each.
+ */
+const publicClient = reactCache(() =>
   createClient({
     modules: { products, categories },
     auth: OAuthStrategy({
@@ -98,7 +108,8 @@ const publicClient = () =>
         accessToken: { value: "", expiresAt: 0 },
       },
     }),
-  });
+  })
+);
 
 /**
  * Every product, edge-cached (24h) and deduped per request via React `cache`.
@@ -138,20 +149,39 @@ export const getCategoriesList = reactCache((): Promise<StoreCategoryLite[]> =>
 );
 
 /**
- * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
- * the collection, up to `limit`.
+ * Member product ids of the collection with this slug, or `null` when the slug
+ * is unknown or the lookup fails (callers then fall back to the whole catalogue).
  *
- * Uses the exact same chain the (proven-working) /list page uses: resolve the
- * collection id via `getCollectionBySlug`, get its member ids via
- * `getCategoryItemIds`, then filter the edge-cached catalogue snapshot. Every
- * step here is one the Cloudflare Worker already runs successfully on /list. (The
- * category id from `getCategoriesList`/`searchCategories` is a DIFFERENT namespace
- * and makes `listItemsInCategory` return nothing — that is why rails were empty.)
+ * Same chain as the /list page: collection id via `getCollectionBySlug`, then
+ * `getCategoryItemIds`. (The category id from `getCategoriesList` /
+ * `searchCategories` is a DIFFERENT namespace and makes `listItemsInCategory`
+ * return nothing — that is why rails were once empty.)
+ */
+async function getCollectionMemberIds(slug: string): Promise<Set<string> | null> {
+  try {
+    const res = await publicClient().products.getCollectionBySlug(slug);
+    const collectionId = res.collection?._id;
+    return collectionId ? new Set(await getCategoryItemIds(collectionId)) : null;
+  } catch (e) {
+    // Wix answers unknown slugs with a generic 500-shaped error, so "no such
+    // collection" and a failed lookup both land here.
+    console.error("[homepage] collection members lookup failed:", slug, e);
+    return null;
+  }
+}
+
+/**
+ * Products for a homepage rail: `pinnedIds` first (in order), then the rest of
+ * the collection, up to `limit` (see `selectRailProducts`). An unknown slug
+ * falls back to the newest `limit` — the snapshot is in newest-first order.
+ *
+ * The catch-all collection skips the membership lookup: Wix puts every product
+ * in it, so filtering the snapshot by its member ids changes nothing, while
+ * paging through them (100 per request) was the rail's largest cost.
  *
  * The snapshot read is a single JSON.parse deduped across all rails by React
- * `cache` — the same one parse /list does, well within the Worker budget. Warm
- * homepage requests never reach here: they read the small cached rails payload
- * (see homepageData.ts). An unknown slug falls back to the newest `limit`.
+ * `cache`. Warm homepage requests never reach here: they read the small cached
+ * rails payload (see homepageData.ts).
  */
 export async function getCollectionProducts(
   slug: string,
@@ -159,32 +189,9 @@ export async function getCollectionProducts(
   pinnedIds: string[] = []
 ): Promise<products.Product[]> {
   const all = await getCatalogSnapshot();
-  const byId = new Map(all.map((p) => [p._id ?? "", p]));
-
-  let memberIds: Set<string> | null = null;
-  try {
-    const res = await publicClient().products.getCollectionBySlug(slug);
-    const collectionId = res.collection?._id;
-    if (collectionId) {
-      memberIds = new Set(await getCategoryItemIds(collectionId));
-    }
-  } catch {
-    // Unknown/failed slug — fall through to the newest-products fallback.
-  }
-
-  const candidates = memberIds
-    ? all.filter((p) => memberIds.has(p._id ?? ""))
-    : all; // snapshot is already in newest-first query order
-
-  const seen = new Set<string>();
-  return [...pinnedIds.map((id) => byId.get(id)), ...candidates]
-    .filter((p): p is products.Product => {
-      const id = p?._id ?? "";
-      if (!p || !id || seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    })
-    .slice(0, limit);
+  const memberIds =
+    slug === ALL_PRODUCTS_SLUG ? null : await getCollectionMemberIds(slug);
+  return selectRailProducts(all, memberIds, pinnedIds, limit);
 }
 
 /** First `limit` products (e.g. the homepage carousel) — a single query. */
