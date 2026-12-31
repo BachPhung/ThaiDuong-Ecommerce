@@ -3,6 +3,7 @@ import PolicyPage, {
   PolicyContact,
   PolicySection,
 } from "@/components/PolicyPage";
+import { SITE_HOST } from "@/lib/siteConfig";
 
 export const runtime = "edge";
 
@@ -37,7 +38,7 @@ const PaymentPolicyPage = () => (
 
     <PolicySection title="Website không thanh toán online">
       <p>
-        Website thaiduongvlxd.com chỉ dùng để <strong>giới thiệu sản phẩm</strong>;
+        Website {SITE_HOST} chỉ dùng để <strong>giới thiệu sản phẩm</strong>;
         mọi giao dịch mua bán đều diễn ra trực tiếp tại cửa hàng hoặc qua trao
         đổi trực tiếp với chúng tôi.
       </p>
