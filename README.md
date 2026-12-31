@@ -1,7 +1,7 @@
 # Thái Dương — Website giới thiệu sản phẩm
 
 Website **giới thiệu sản phẩm** vật liệu xây dựng cho cửa hàng Thái Dương
-([thaiduongvlxd.com](https://thaiduongvlxd.com)). Khách xem sản phẩm online và
+([thaiduong.pages.dev](https://thaiduong.pages.dev)). Khách xem sản phẩm online và
 **mua trực tiếp tại cửa hàng** — nên site **không** có giỏ hàng hay thanh toán
 online.
 
@@ -52,7 +52,7 @@ Không commit giá trị thật — `.env`/`.env.local` đã bị `.gitignore` c
 | `WIX_SITE_ID` | ✅ | Wix Site ID |
 | `ADMIN_PASSWORD` | ✅ | Mật khẩu đăng nhập `/admin` |
 | `ADMIN_COOKIE_SECRET` | ✅ | Chuỗi bí mật ≥ 16 ký tự để ký cookie phiên admin (`openssl rand -hex 32`) |
-| `NEXT_PUBLIC_BASE_URL` | ✅ (prod) | Domain thật (vd `https://thaiduongvlxd.com`) cho canonical/sitemap/robots |
+| `NEXT_PUBLIC_BASE_URL` | ✅ (prod) | Domain thật (vd `https://thaiduong.pages.dev`) cho canonical/sitemap/robots |
 | `CF_ANALYTICS_API_TOKEN` | cho trang Thống kê | Token Cloudflare read-only, quyền *Account · Account Analytics · Read* |
 | `CF_ACCOUNT_TAG` | cho trang Thống kê | Account tag Cloudflare (không bí mật) |
 | `CF_RUM_SITE_TAG` | cho trang Thống kê | Site tag của Cloudflare Web Analytics (không bí mật) |
