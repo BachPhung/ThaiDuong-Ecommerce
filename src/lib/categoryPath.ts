@@ -13,7 +13,8 @@ type CategoryNode = {
 
 export type CategoryCrumb = { name: string; slug: string };
 
-const ALL_PRODUCTS_SLUG = "tat-ca-san-pham";
+/** Slug of the store's catch-all category, which Wix puts every product in. */
+export const ALL_PRODUCTS_SLUG = "tat-ca-san-pham";
 
 /** Ancestor-to-self path for a category id, e.g. [Parent, Child]. */
 export function buildCategoryPath(
